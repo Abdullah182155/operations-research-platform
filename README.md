@@ -33,7 +33,7 @@ The goal is to help businesses optimize vehicle assignments, delivery routes, re
 
 ## Current Status
 
-Research & Discovery — Not Started.
+Research & Discovery — Technical Track Review Complete (Awaiting Product Research).
 
 ## Technology Direction
 
