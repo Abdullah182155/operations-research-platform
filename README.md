@@ -33,7 +33,7 @@ The goal is to help businesses optimize vehicle assignments, delivery routes, re
 
 ## Current Status
 
-Research & Discovery — Not Started.
+Research & Discovery — Initial desk research documented in `research/`; customer validation and product decisions remain pending.
 
 ## Technology Direction
 
