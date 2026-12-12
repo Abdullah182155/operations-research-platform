@@ -1,6 +1,7 @@
 # Target Customer Research
 
-**Research date:** 7 December 2026  
+**Research date:** 12 December 2026
+
 **Phase:** Research & Discovery
 
 ## Objective and questions
@@ -30,7 +31,9 @@ These are research hypotheses derived from workflow and competitor feature sets;
 
 ## Adoption considerations
 
-Potential blockers include subscription and implementation cost, inability to show measurable ROI, poor or inconsistent address/order data, integration effort, change management and driver acceptance, connectivity/device limitations, local map/traffic quality, trust in automated plans, and the risk of disrupting daily service. A 2025 survey of logistics providers reported cost and limited internal resources as common implementation barriers; its sample and geography should be checked before generalizing. [Supply Chain Movement survey summary](https://www.supplychainmovement.com/gap-between-routing-and-planning-solutions-and-operational-reality/)
+Potential blockers include subscription and implementation cost, inability to show measurable ROI, poor or inconsistent address/order data, integration effort, change management and driver acceptance, connectivity/device limitations, local map/traffic quality, trust in automated plans, and the risk of disrupting daily service. These are candidate barriers to test in interviews, not findings from our own customer research.
+
+A Supply Chain Movement article dated **30 January 2026** reports that a joint ORTEC/JBF Consulting routing-and-scheduling survey found cost (57%) and limited internal resources (29%) among the cited barriers. The article describes respondents as professionals responsible for routing and scheduling and calls the report international, but does not state the number of completed responses or identify countries; it does list sector shares (retail/grocery 32%, food service/beverages 31%, wholesale/distribution 22%, manufacturing 15%). JBF's 22 January 2026 press release says its online survey was presented to more than 3,000 professionals, but does not identify that figure as completed responses or give a country breakdown. The press release also reports different barrier figures (cost 35%, operational complexity 25%, data issues 23%). Because the published summaries differ and full sampling details were not found, treat the Supply Chain Movement percentages as **article-reported directional evidence only**, not representative estimates. The fieldwork year is not verified, so no survey year is inferred from the article's publication date. [Supply Chain Movement article](https://www.supplychainmovement.com/gap-between-routing-and-planning-solutions-and-operational-reality/) [JBF Consulting press release](https://jbf-consulting.com/newsroom/ortec-and-jbf-consulting-unveil-2026-routing-scheduling-reality-check-survey-results/)
 
 ## Most promising initial segment (hypothesis)
 
@@ -44,7 +47,8 @@ Customer discovery should test workflow, willingness to pay, integration readine
 
 ## Sources
 
-- [Supply Chain Movement: routing adoption and implementation barriers (2026 page)](https://www.supplychainmovement.com/gap-between-routing-and-planning-solutions-and-operational-reality/)
+- [Supply Chain Movement: routing adoption and implementation barriers, 30 January 2026](https://www.supplychainmovement.com/gap-between-routing-and-planning-solutions-and-operational-reality/)
+- [JBF Consulting: ORTEC/JBF survey press release, 22 January 2026](https://jbf-consulting.com/newsroom/ortec-and-jbf-consulting-unveil-2026-routing-scheduling-reality-check-survey-results/)
 - [European Labour Authority: land transport sector analysis](https://www.ela.europa.eu/sites/default/files/2025-06/Sector_analysis_on_land%20transport%E2%80%93Road_and_railway.pdf)
 - [OptimoRoute feature set](https://optimoroute.com/features/)
 - [Onfleet plans and customer workflow features](https://onfleet.com/pricing)
