@@ -35,6 +35,7 @@ The goal is to help businesses optimize vehicle assignments, delivery routes, re
 
 Research & Discovery — Initial desk research documented in `research/`; customer validation and product decisions remain pending.
 
+
 ## Technology Direction
 
 The technology stack will be selected and documented during the research and planning phases.
