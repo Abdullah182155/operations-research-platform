@@ -1,81 +1,77 @@
-
 # AGENTS.md
 
-## 1. Project Overview
+Practical engineering instructions for AI coding agents working on the **Operations Research Platform (ORP)**.
 
-Operations Research Platform (ORP) is a platform for modeling, solving, and optimizing complex operational problems using Operations Research, mathematical optimization, and AI-assisted decision support.
+## 1. Required Startup Reading
 
-The initial focus is logistics and distribution, starting with Smart Dispatch & Route Optimization.
+Before proposing or implementing changes:
 
-## 2. Core Engineering Principles
+1. Read [`README.md`](README.md) for product vision, staged roadmap, and current status.
+2. Read this file (`AGENTS.md`) for engineering constraints and delivery rules.
+3. Read [`docs/ORP-ENGINEERING-REFERENCE.md`](docs/ORP-ENGINEERING-REFERENCE.md) as the default consolidated project context.
+4. Consult **only the specific retained research report(s)** in `research/` needed for your current task (do not load all 10 research files by default).
 
-- Build a modular, maintainable, and scalable system.
-- Prefer simple and reliable solutions over unnecessary complexity.
-- Follow established software engineering practices.
-- Use free and open-source technologies whenever possible.
-- Do not introduce paid APIs or services as required dependencies.
-- Keep business logic independent of external AI providers.
+## 2. Project Direction & Evidence Honesty
 
-## 3. AI and Optimization Principles
+- **Staged Full-Platform Direction:** ORP is intended to be a complete logistics and distribution platform built in ordered engineering stages (Stage 1: shared foundations and Smart Dispatch & Route Optimization → Stage 2: dispatch execution & monitoring → Stage 3: broader logistics integration & OR expansion). Stages represent **build order only**; completing Stage 1 alone does not authorize customer outreach.
+- **Build-Full-Platform-First User Direction:** The owner has explicitly chosen to complete the **full agreed logistics and distribution platform** before contacting logistics companies or conducting customer interviews.
+- **Strict Honesty Rule:** Never claim that market demand, customer fit, willingness to pay, or ROI has been validated, do not invent unresearched modules as approved requirements (mark open areas explicitly), and keep Phase 1 technology choices framed as **research candidates** until formally approved in Phase 2.
 
-- AI is responsible for understanding natural-language requirements and assisting with problem formulation.
-- Mathematical models and optimization solvers are responsible for calculating solutions.
-- Never rely on AI-generated answers alone for mathematical correctness.
-- Validate input data, constraints, feasibility, and solver results.
-- Preserve traceability between user requirements, mathematical constraints, and generated solutions.
-- Require human approval before critical operational actions.
+## 3. Project Lifecycle
 
-## 4. Development Workflow
+Follow these phases in order:
 
-Follow this project lifecycle:
+1. **Research & Discovery** — Desk research documented in `research/`.
+2. **Planning & Architecture** *(Current Next Phase)* — Define full agreed logistics platform scope across Stages 1–3, completion criteria before outreach, architecture, interfaces, data schemas, and local benchmarks (explicitly flagging open items needing more research).
+3. **Implementation** — Build the platform in planned stages.
+4. **Evaluation & Improvement** — Verify mathematical correctness, solution quality, performance, and commercial readiness.
 
-1. Research & Discovery
-2. Planning & Architecture
-3. Implementation
-4. Evaluation & Improvement
+Do not skip phases or introduce major architectural decisions without documenting their rationale.
 
-Do not skip approved phases or introduce major implementation decisions without documenting their rationale.
+## 4. Architecture & Code Quality Rules
 
-## 5. Code Quality
+- Inspect relevant existing files and structure before editing.
+- Prefer a clean **modular monolith** with explicit component boundaries (`ProblemDefinition` → `MatrixProvider` → `SolverAdapter` → `SolutionVerifier` → `ExplanationBuilder`); avoid premature microservices or unnecessary infrastructure.
+- Keep modules loosely coupled and avoid unnecessary third-party dependencies.
+- Prioritize free and open-source tools; do not introduce paid APIs or services as required dependencies.
+- Keep all core business logic and optimization pipelines **100% independent of external AI providers**.
+- Handle errors explicitly, normalize/validate all inputs before optimization, and avoid silent fallbacks.
+- Keep documentation synchronized whenever behavior, interfaces, or architecture change.
 
-- Write clean, readable, and maintainable code.
-- Use meaningful names for files, variables, classes, and functions.
-- Avoid unnecessary dependencies.
-- Follow the conventions of each language and framework.
-- Handle errors explicitly.
-- Add appropriate tests for implemented functionality.
-- Do not claim functionality works unless it has been tested.
+## 5. Mathematical Optimization & AI Reliability Rules
 
-## 6. Architecture and Design
+- **Solvers Calculate; AI Assists Only:** Mathematical models and optimization solvers compute solutions. AI may assist natural-language problem formulation into pre-engineered, schema-validated templates, and must never act as the mathematical correctness authority or execute unverified generated solver code.
+- **Independent Verification:** Validate inputs pre-solve and verify returned routes, capacities, time windows, partition completeness, and objective values independently outside the solver (`SolutionVerifier`).
+- **Explicit Infeasibility & Partial Solutions:** Handle conflicting constraints, timeouts, and unassigned orders transparently with clear status codes and diagnostic explanations.
+- **Traceability:** Preserve clear traceability between user requirements/constraints, solver inputs, and verified solutions.
+- **Human Approval Gate:** Require explicit human review and approval before critical operational actions (such as committing/dispatching routes).
 
-- Maintain clear separation of responsibilities.
-- Keep modules loosely coupled.
-- Define clear interfaces between components.
-- Avoid premature microservices and unnecessary infrastructure.
-- Document significant architectural decisions.
+## 6. Topic-to-Research Map
 
-## 7. Documentation
+Consult the relevant file(s) in `research/` when deeper detail is needed:
 
-- Keep documentation consistent with the actual implementation.
-- Document important assumptions, constraints, and technical decisions.
-- Update relevant documentation when behavior or architecture changes.
+- **OR fundamentals, LP/IP/MILP, and routing math (VRP/CVRP/VRPTW):**
+  - [`research/operations-research-fundamentals.md`](research/operations-research-fundamentals.md)
+  - [`research/logistics-optimization-problems.md`](research/logistics-optimization-problems.md)
+- **Solver selection, metaheuristics, and open-source licensing:**
+  - [`research/optimization-algorithms-solvers.md`](research/optimization-algorithms-solvers.md)
+- **Data ingestion, road distance/time matrices, geocoding, and system feasibility:**
+  - [`research/technical-feasibility.md`](research/technical-feasibility.md)
+- **AI-assisted problem formulation, schema constraints, and traceability:**
+  - [`research/ai-assisted-modeling.md`](research/ai-assisted-modeling.md)
+- **Verification architecture, status interpretation, diagnostics, and auditability:**
+  - [`research/verification-reliability.md`](research/verification-reliability.md)
+- **Product, operational challenges, customers, competitors, and alternatives:**
+  - [`research/problem-market-research.md`](research/problem-market-research.md)
+  - [`research/customer-research.md`](research/customer-research.md)
+  - [`research/competitor-analysis.md`](research/competitor-analysis.md)
+  - [`research/existing-solutions.md`](research/existing-solutions.md)
 
-## 8. AI Agent Rules
+## 7. Review & Delivery Checklist
 
-Before making changes:
+Before concluding any task, explicitly verify and report:
 
-- Inspect the relevant project structure and existing files.
-- Understand the task and its scope.
-- Identify assumptions and potential risks.
-
-While making changes:
-
-- Modify only what is necessary.
-- Do not overwrite existing work without justification.
-- Do not invent requirements or make undocumented architectural decisions.
-
-After making changes:
-
-- Run relevant tests and checks.
-- Summarize modified files and important decisions.
-- Report any incomplete work or known limitations.
+- **Files Modified:** Exact list of created, edited, or deleted files.
+- **Key Decisions:** Any design, modeling, or scope decisions and their rationale.
+- **Checks Performed:** Exact tests, linters, schema checks, or verification runs actually executed after the final edit (never claim functionality works unless tested).
+- **Limitations & Open Items:** Known gaps, unverified assumptions, or incomplete work.
