@@ -7,8 +7,8 @@ An extensible, open-source-first platform for solving complex operational proble
 ORP is designed as a **complete logistics and distribution platform**, built in ordered engineering stages. The stages define build order only; completing Stage 1 alone does not authorize customer outreach:
 
 1. **Stage 1 — Shared Foundations & Smart Dispatch / Route Optimization:** Canonical operational schemas, CSV/Excel ingestion, constrained vehicle routing (`CVRPTW` + extensions), independent solution verification, What-If scenario comparison, optional schema-guided AI intake, and human approval.
-2. **Stage 2 — Dispatch Execution & Live Monitoring:** Driver-ready route handoff, execution visibility and ETA updates, proof-of-delivery tracking, and exception re-planning. Exact interface and depth remain open for Phase 2 scope lock and further research.
-3. **Stage 3 — Broader Logistics Integration & Multi-Problem OR Expansion:** Multi-depot and extended routing rules, business-system integration paths (API/ERP/order handoff), operational KPI reporting, and modular support for additional OR domains. Exact modules remain open for Phase 2 scoping and research.
+2. **Stage 2 — Dispatch Execution & Monitoring:** Staff-entered delivery status and exception events, static-matrix ETA estimates, approval-gated replanning, and planned-versus-recorded reporting. Driver UI/GPS, customer portal and notifications, and live traffic are out of this release.
+3. **Stage 3 — Integration Paths & Bounded Expansion:** Multi-depot planning, generic versioned integration contracts, operational reporting, and an internal extension seam. Routing is the only optimization domain in this release; named external connectors and a second OR domain are out of scope pending separate research and approval.
 
 See [`docs/ORP-ENGINEERING-REFERENCE.md`](docs/ORP-ENGINEERING-REFERENCE.md#1-product-purpose-scope--user-direction) for the full scope table and completion criteria before customer outreach.
 
@@ -24,10 +24,11 @@ See [`docs/ORP-ENGINEERING-REFERENCE.md`](docs/ORP-ENGINEERING-REFERENCE.md#1-pr
 
 ## Current Status
 
-**Phase 1 — Research & Discovery:** Desk research is documented. The next phase is **Phase 2 — Planning & Architecture**.
+**Phase 2 — Planning & Architecture:** A reviewable planning package has been prepared in [`docs/phase-2/`](docs/phase-2/). Phase 1 desk research remains the evidence base; solver, matrix, LLM, deployment, and licensing choices identified as candidates are not presented as measured or approved selections. Phase 3 implementation has not been authorized by the planning documents.
 
 - Technical and product/market desk research reports are retained in [`research/`](research/).
 - Engineering consolidation and Phase 2 starting context live in [`docs/ORP-ENGINEERING-REFERENCE.md`](docs/ORP-ENGINEERING-REFERENCE.md).
+- Phase 2 scope, architecture, domain/API contracts, and benchmark/acceptance plans live in [`docs/phase-2/ORP-PHASE-2-PLAN.md`](docs/phase-2/ORP-PHASE-2-PLAN.md), [`docs/phase-2/ORP-ARCHITECTURE.md`](docs/phase-2/ORP-ARCHITECTURE.md), [`docs/phase-2/ORP-DATA-AND-API-CONTRACTS.md`](docs/phase-2/ORP-DATA-AND-API-CONTRACTS.md), and [`docs/phase-2/ORP-BENCHMARK-AND-ACCEPTANCE.md`](docs/phase-2/ORP-BENCHMARK-AND-ACCEPTANCE.md).
 - Coding agent workflow and rules live in [`AGENTS.md`](AGENTS.md).
 
 ## Project Roadmap
