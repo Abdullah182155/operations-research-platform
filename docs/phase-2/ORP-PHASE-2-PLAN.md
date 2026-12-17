@@ -40,9 +40,9 @@ The stages define build order only. All in-scope stages must be integrated and a
 - Duplicate handling: flag duplicate external references within an upload and possible matches against open/in-progress orders for dispatcher review; do not auto-merge or auto-reject. Completed history is not automatically a duplicate.
 - Primary location intake is validated latitude/longitude. Missing or suspicious locations require human review; no silent geocoding or correction. A dispatcher-confirmed map pin may be reused. Public Nominatim is not a bulk-ingestion dependency.
 - Normalize weight to kg and volume to m³, converting only from explicit source units. Company config selects active capacity dimensions; every active dimension is required. Company default service time may be overridden per order. Vehicle regular hours allow date-specific overrides.
-- CVRPTW baseline with heterogeneous vehicles, multiple active depots, vehicle compatibility, active capacity dimensions, hard and soft time windows, single trip per vehicle per planning run, and maximum route duration including drive, wait, and service.
-- One objective policy per company/run. Use configured operating rates when provided; otherwise show a clearly labelled distance/time proxy. If not all orders can be served, expose every unassigned order and reason. Before partial-plan approval, dispatcher resolves each one by replan, defer, or exclude.
-- Async plan jobs, immutable input/scenario versions, what-if comparison, explicit processing/solver/verification/approval states, deterministic prechecks, independent verification, diagnostic explanations, and run provenance.
+- CVRPTW baseline with heterogeneous vehicles, multi-depot planning (each order retains its fixed source depot), vehicle compatibility, active capacity dimensions, hard and soft time windows, single trip per vehicle per planning run, and maximum route duration including drive, wait, and service.
+- One objective policy per company/run remains to be selected after benchmarking trade-offs among configured operating cost, time, fleet size, and unassigned orders; no per-order priorities are required. Use configured operating rates when provided; otherwise show a clearly labelled distance/time proxy. Expose every unassigned order and reason; before partial-plan approval, dispatcher resolves each one by replan, defer, or exclude.
+- Async plan jobs, immutable run inputs, explicit processing/solver/verification/approval states, deterministic prechecks, independent verification, diagnostic explanations, and run provenance. What-if scenario comparison is proposed and requires an owner scope decision before it becomes a release requirement.
 - Optional self-hosted LLM assistant for reviewed column mapping and draft constraint extraction before solve, plus grounded explanation after solve. Core flow remains usable with the LLM disabled. LLM cannot write solver code, alter results, determine correctness, or bypass human gates.
 - Map and table plan review; plan-version editing creates a new version. PDF/XLSX route exports are available only for the exact approved version.
 - Human approval records the approver and timestamp for the exact plan version. A failed verifier blocks approval and handoff.
@@ -58,16 +58,13 @@ The stages define build order only. All in-scope stages must be integrated and a
 - Exception replanning for remaining deliveries is permitted only after human review and approval. Do not assume a departed vehicle can load new orders unless the dispatcher confirms it is physically possible.
 - ETA is limited to deterministic estimates based on the approved static matrix, recorded progress, and configured buffers. It is labelled estimated; no live traffic feed or driver GPS is implied.
 
-### Stage 3 — Integration paths and bounded logistics expansion
+### Stage 3 — Broader logistics integration and OR expansion
 
-**Included release scope**
+**Open for targeted research; no feature is approved as a release requirement yet.**
 
-- Multi-depot planning and depot-specific order provenance.
-- Stable versioned import/export and API contract for company-controlled systems, with authentication, tenant authorization, idempotency, audit history, and documented error envelopes. The initial integrations are generic interfaces and file-based handoff; no named ERP/TMS/e-commerce connector is promised.
-- Operational reports for recorded cost inputs/proxies, utilization, service outcomes, and planned-versus-actual timing. Metrics must expose their definitions and source fields.
-- Internal registry/interface seams for future problem domains, with routing as the only delivered optimization domain in this release.
+Generic versioned integration contracts, further operational reports, and additional OR problem domains may be considered after targeted research and owner approval. They are proposals, not approved release requirements. Named ERP/TMS/e-commerce connectors and extended logistics workflows require separately selected targets and scope.
 
-**Explicitly out of this release**
+**Not approved for this release unless separately researched and approved**
 
 - Pickup-and-delivery, returns/reverse logistics, split deliveries, multi-trip/reload, inventory management, driver breaks, and unresearched routing variants.
 - A second non-routing optimization domain (for example workforce scheduling or facility allocation). A registry seam is architectural only, not a hidden module commitment.
@@ -103,7 +100,8 @@ The stages define build order only. All in-scope stages must be integrated and a
 | Frontend | React candidate for staff web client. | Candidate, not final lock; confirm framework/toolchain before code. |
 | Routing matrix | `MatrixProvider` boundary; local OSRM over a scoped Cairo-area OSM extract is the benchmark candidate. | Must benchmark matrix size/build/RAM/latency and review ODbL redistribution implications. Haversine may be used only for tests/demo, not production ETA claims. |
 | Solver | `SolverAdapter` boundary; benchmark OR-Tools, PyVRP, and VROOM on equal cases. | No winner selected until controlled benchmark. |
-| Partial service objective | Model two-phase lexicographic objective: first minimize unassigned orders, then optimize configured cost, unless benchmark proves adapter limitations; use calibrated penalties only when a valid bound is documented. | Planning recommendation; confirm solver support and independent objective arithmetic during benchmark. Business ordering for equal served count remains configurable and transparent. |
+| Planning objective | Benchmark candidate policies and their trade-offs across configured cost, time, fleet size, and partial service. Use configured operating costs when provided; otherwise label a proxy. No per-order priority is required. | Open owner decision after benchmark; no default policy is approved. |
+| What-if scenarios | Scenario comparison is a proposed planning capability. | Open scope decision; exclude from release acceptance unless owner approves it. |
 | Time-window semantics | Require explicit hard/soft selection per window; allow soft-window lateness penalty with recorded amount. | Owner-directed ambiguity rule; objective scale and default penalty policy remain open. |
 | LLM | Optional internal LLM adapter; compare Ollama and llama.cpp using fixed Arabic/Egyptian Arabic/English/mixed cases. | No model/runtime selected. Never a dependency for planning or solving. |
 | Tracing | OpenTelemetry instrumentation direction; avoid sensitive prompt/address payloads by default. | Jaeger/Phoenix/Langfuse remain optional visualization choices. |
@@ -123,9 +121,9 @@ Required screen areas: Overview; Orders (separate import workflow, list/details,
 
 1. **Planning sign-off:** owner reviews this package and resolves the remaining owner/legal decisions listed in §10. Sign-off is a gate to Phase 3; this document alone does not start implementation.
 2. **Stage 1 foundations:** tenant/auth boundary, canonical schemas, audit/source provenance, import review, manual entry, fleet/depots, localization and layout foundation.
-3. **Stage 1 optimization:** matrix benchmark, solver benchmark, job lifecycle, scenarios, independent verifier, explanations, map/table review, approval and exact-version exports.
+3. **Stage 1 optimization:** matrix benchmark, solver benchmark, job lifecycle, independent verifier, explanations, map/table review, approval and exact-version exports. Add what-if scenarios only if approved by a separate scope decision.
 4. **Stage 2 execution:** append-only staff events, execution UI, exception handling, approved replanning, and reports.
-5. **Stage 3 scoped integration:** generic versioned API/file contracts, multi-depot release hardening, operational reporting, integration and registry seams.
+5. **Stage 3 research gate:** conduct targeted research and seek owner approval before adding integration contracts, additional operational reports, or further OR domains to release scope.
 6. **Evaluation:** mathematical correctness, security/tenant isolation, resource/performance benchmarks, operational end-to-end run, backup/restore exercise, dependency/legal review.
 
 Each stage must integrate with earlier stages; stage completion does not permit customer outreach by itself.
@@ -153,8 +151,8 @@ Outreach remains blocked until all conditions pass:
 
 ## 10. Open owner/research decisions before Phase 3 or outreach
 
-1. Confirm this release scope, especially the Stage 3 generic integration boundary, absence of a second OR domain, and limited staff-entered handover in place of media-based POD.
-2. Decide policy for competing partial plans after maximizing served-order count (distance, configured monetary cost, route duration, or another transparent policy), plus default soft-window penalty policy.
+1. Confirm Stage 1 multi-depot planning; decide whether to include proposed What-if comparison. Stage 3 feature scope remains open for targeted research; generic integrations and extra reports are not approved requirements.
+2. Select the planning objective after benchmarking trade-offs among configured monetary cost, distance/time proxies, fleet size, and unassigned orders; also decide the soft-window penalty policy. Do not assume served-count-first.
 3. Approve target deployment model: shared hosted multi-tenant, per-company installs, or support for both; decide account recovery and administrator access policy.
 4. Set data retention, deletion, and export requirements and timezone/DST policy for historical and planned times.
 5. Complete OSRM/OSM licensing review and select ORP's software license before distribution.

@@ -120,7 +120,7 @@ For every order time window, `window_type` is explicit. Hard windows prohibit la
   "vehicles": [],
   "orders": [],
   "matrix_ref": {"provider": "candidate", "profile": "configured", "version": "...", "hash": "sha256:..."},
-  "objective": {"policy": "lexicographic-served-then-cost", "cost_basis": "configured-rates-or-labelled-proxy", "currency": null},
+  "objective": {"policy": "owner-selected-after-benchmark", "cost_basis": "configured-rates-or-labelled-proxy", "currency": null},
   "limits": {"solver_time_seconds": 0},
   "constraint_trace": [],
   "assumptions": []
@@ -190,7 +190,7 @@ All endpoints below are authenticated, tenant-scoped, and versioned under `/api/
 | `GET/POST/PATCH /vehicles`, `/depots` | Fleet/depot management with unit, schedule, and coordinate validations. |
 | `POST /planning-runs` | Create immutable scenario/run with `Idempotency-Key`; reject unresolved required reviews/ambiguous constraints. Return run ID promptly. |
 | `GET /planning-runs/{id}`, `GET /planning-runs/{id}/events`, `GET /planning-runs/{id}/versions/{version}` | Read stage/status/result and provenance; authorization checked for owning company. |
-| `POST /planning-runs/{id}/versions/{version}/scenarios` | Create a what-if child scenario; never mutate original snapshot. |
+| `POST /planning-runs/{id}/versions/{version}/scenarios` | Proposed what-if child scenario operation; implement only if owner approves the feature. Never mutate the original snapshot. |
 | `POST /planning-runs/{id}/versions/{version}/approval` | Approve/reject exact version. Require passed verification and explicit resolution of all unassigned orders. |
 | `GET /plan-versions/{id}/exports/{format}` | PDF/XLSX export only when exact version is approved and not superseded. |
 | `POST /plan-versions/{id}/execution-events` | Append staff-entered status event; `FAILED_DELIVERY` requires reason; idempotency key prevents duplicate submission. |

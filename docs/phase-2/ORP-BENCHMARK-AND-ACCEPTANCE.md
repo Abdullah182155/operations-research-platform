@@ -40,7 +40,7 @@ Add vehicle/order count combinations within 2–50 vehicles where appropriate; t
 - Zero-demand/co-located stops and directed/asymmetric matrix values to test subtour/route integrity assumptions.
 - Matrix unreachable/error cells and malformed input; verify explicit failure with no silent fallback.
 - Time-limit with verified candidate and time-limit without candidate.
-- What-if comparison with controlled changes to fleet availability, service durations, and order count.
+- Compare candidate objective policies across configured operating cost, distance/time proxies, fleet size, and unassigned-order trade-offs. Do not assume served-count-first or lexicographic priority; do not require per-order priorities.
 - Scenario retry, worker restart, duplicate queue delivery, and event/API idempotency cases.
 
 ### Measurements
@@ -51,7 +51,9 @@ Add vehicle/order count combinations within 2–50 vehicles where appropriate; t
 - Solve and total pipeline wall time, stage timing, peak process/system RAM, CPU, disk used by matrix data, worker queue wait, and OSRM matrix latency.
 - Repeated run variability. Preserve raw run metadata; do not promise identical wall-clock metaheuristic outcomes across machines.
 
-Report quality and runtime trade-offs by instance and constraint family. Solver winner is a documented decision after results, license/package audit, and correctness pass. Do not select based only on one aggregate runtime or an unverified objective value.
+Report quality and runtime trade-offs by instance, constraint family, and objective policy. The owner selects an objective policy after reviewing these trade-offs. Solver winner is a documented decision after results, license/package audit, and correctness pass. Do not select based only on one aggregate runtime or an unverified objective value.
+
+What-if scenario comparison is proposed and remains outside release acceptance unless the owner approves it. If approved, add paired-scenario measurements using controlled changes to fleet availability, service durations, and order count.
 
 ## 4. Road matrix evaluation
 
@@ -107,9 +109,9 @@ At least one representative synthetic flow must demonstrate:
 
 1. Admin configures company, roles, units, defaults, timezone, and import mapping.
 2. Dispatcher imports mixed-quality data, reviews row-level findings, and manually corrects/accepts/excludes rows with traceable provenance.
-3. Dispatcher creates a multi-depot plan using explicit hard/soft rules and sees actual job stages.
+3. Dispatcher creates a Stage 1 multi-depot plan using explicit hard/soft rules and sees actual job stages.
 4. Solver produces candidate/partial/infeasible/timeout outcomes accurately; verifier independently checks every candidate; unassigned reasons and objective basis are transparent.
-5. Dispatcher compares scenario versions, resolves every unassigned order, reviews map/table, and approves an exact verified version.
+5. Dispatcher resolves every unassigned order, reviews map/table, and approves an exact verified version. Add what-if comparison only if that proposed feature has been approved.
 6. PDF/XLSX route handoff corresponds to the approved version.
 7. Staff manually record delivery and failure events; history and planned-versus-actual/exception reports reflect recorded times/reasons without driver-fault inference.
 8. Security/tenant, retry/idempotency, backup/restore, Arabic/English and offline-AI paths pass.

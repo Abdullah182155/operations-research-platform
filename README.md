@@ -6,9 +6,9 @@ An extensible, open-source-first platform for solving complex operational proble
 
 ORP is designed as a **complete logistics and distribution platform**, built in ordered engineering stages. The stages define build order only; completing Stage 1 alone does not authorize customer outreach:
 
-1. **Stage 1 — Shared Foundations & Smart Dispatch / Route Optimization:** Canonical operational schemas, CSV/Excel ingestion, constrained vehicle routing (`CVRPTW` + extensions), independent solution verification, What-If scenario comparison, optional schema-guided AI intake, and human approval.
+1. **Stage 1 — Shared Foundations & Smart Dispatch / Route Optimization:** Canonical operational schemas, CSV/Excel ingestion, multi-depot constrained vehicle routing (`CVRPTW` + extensions), independent solution verification, optional schema-guided AI intake, and human approval. What-if scenario comparison remains proposed pending a scope decision.
 2. **Stage 2 — Dispatch Execution & Monitoring:** Staff-entered delivery status and exception events, static-matrix ETA estimates, approval-gated replanning, and planned-versus-recorded reporting. Driver UI/GPS, customer portal and notifications, and live traffic are out of this release.
-3. **Stage 3 — Integration Paths & Bounded Expansion:** Multi-depot planning, generic versioned integration contracts, operational reporting, and an internal extension seam. Routing is the only optimization domain in this release; named external connectors and a second OR domain are out of scope pending separate research and approval.
+3. **Stage 3 — Broader Logistics Integration & OR Expansion:** Scope remains open for targeted research. Generic integration contracts, additional operational reports, and any further optimization domains are proposals, not approved release requirements. Named external connectors and a second OR domain require separate research and approval.
 
 See [`docs/ORP-ENGINEERING-REFERENCE.md`](docs/ORP-ENGINEERING-REFERENCE.md#1-product-purpose-scope--user-direction) for the full scope table and completion criteria before customer outreach.
 

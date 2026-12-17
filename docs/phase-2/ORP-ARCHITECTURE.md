@@ -21,7 +21,7 @@
 | API / application services | Authentication/authorization, request validation, orchestration, import workflow, approvals, execution events, reports. | Derives company scope from authenticated membership; coordinates domain operations, not mathematical calculation. |
 | Tenant and identity | Users, memberships, roles, company settings. | Company membership is checked on every query and command. |
 | Import and data quality | Parse CSV/XLSX, map columns, row-level validation, duplicate review, correction history. | Preserve raw and accepted values with source references; no silent correction. |
-| Canonical domain | Orders, customers, locations, depots, vehicles, planning scenarios, constraints, plan versions, events. | Uses normalized units and explicit hard/soft semantics. Independent of frontend, solver, and LLM types. |
+| Canonical domain | Orders, customers, locations, depots, vehicles, planning runs, constraints, plan versions, events. | Uses normalized units and explicit hard/soft semantics. What-if scenarios are a proposed capability pending owner decision. Independent of frontend, solver, and LLM types. |
 | ProblemDefinition | Converts an approved scenario into a versioned normalized optimization input. | Contains source/constraint trace and explicit assumptions; rejects unresolved ambiguity. |
 | MatrixProvider | Returns directed distance/time matrices plus provider metadata. | API includes matrix version/profile/hash and explicit unreachable/error cells; no silent Haversine fallback. |
 | SolverAdapter | Converts ProblemDefinition to a candidate solver and maps its result/status back to a common result envelope. | OR-Tools/PyVRP/VROOM remain pluggable until benchmark selection. |
@@ -108,7 +108,8 @@ flowchart TD
   Plan --> Scenario[Create scenario / select orders and vehicles]
   Scenario --> Checks[Pre-checks and explicit constraint review]
   Checks --> Job[Async job: matrix → solve → verify → explain]
-  Job --> Review[Map/table review and scenario comparison]
+  Job --> Review[Map/table review]
+  Review -. proposed; pending scope decision .-> Compare[What-if scenario comparison]
   Review --> Partial{All orders served?}
   Partial -->|No| Resolve[Replan / defer / exclude each unassigned order]
   Resolve --> Review
