@@ -8,7 +8,7 @@
 
 - Keep a modular monolith and explicit boundaries. Do not split into microservices without measured operational need.
 - Keep optimization and business rules independent from AI providers and UI frameworks.
-- Persist business truth and audit evidence in PostgreSQL; use Valkey only for queue transport/transient worker coordination.
+- Persist business truth and audit evidence in PostgreSQL using forward-only versioned SQL migrations (e.g., `Alembic` alongside SQLAlchemy models, finalized at Phase 3 setup) and `schema_version`-tagged JSON payloads for immutable `RunSnapshot` / `PlanVersion` records; use Valkey only for queue transport/transient worker coordination.
 - Isolate external/replaceable technology behind interfaces: matrix provider, solver adapter, optional LLM provider, and export renderer.
 - Treat plan versions as immutable once run; edits create a new version. Approval is tied to a specific verified version.
 - Treat execution as recorded events entered by staff. There is no GPS/driver feed.
@@ -155,6 +155,11 @@ Do not collapse these state dimensions:
 4. **Approval:** `NOT_REQUIRED` (draft only), `PENDING_REVIEW`, `APPROVED`, `REJECTED`, `SUPERSEDED`.
 
 Only a verified result can enter review. A verifier failure is a system reliability failure, not user infeasibility. A timeout candidate may enter review only if independently verified and visibly marked as not proven optimal. Every retry uses the same idempotency key/job identity or creates an explicitly new run.
+
+**DB-Commit vs. Queue-Publish Failure Recovery:** Because `PlanningRun` (`status = QUEUED`) is committed to PostgreSQL *before* enqueueing the task to Valkey, a broker outage or process crash between commit and publish leaves the run durable in PostgreSQL without a queue message. Recover this safely without duplicate business effects using a **durable outbox / reconciliation sweep**:
+- Record `queued_at` and `broker_enqueued_at` (or a transactional `job_outbox` row written in the same PostgreSQL transaction as `PlanningRun`).
+- A lightweight reconciliation sweep (startup + periodic check) finds `QUEUED` runs whose `broker_enqueued_at` is `NULL` past a short grace window and re-publishes the task using the **same `run_id` / `idempotency_key`**.
+- The Celery worker performs an atomic PostgreSQL state transition (`UPDATE ... WHERE run_id = :id AND status = 'QUEUED' -> 'VALIDATING'`), so duplicate deliveries or client retries with the same `Idempotency-Key` are safely ignored without creating duplicate `PlanVersion`, `Approval`, or KPI records.
 
 ## 8. Security, audit, and privacy boundaries
 

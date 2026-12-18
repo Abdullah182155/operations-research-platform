@@ -59,7 +59,7 @@ This is a logical model, not a final normalized SQL schema. Events may be separa
 
 ### Order and source provenance
 
-- `Order`: company, ORP ID, optional company external reference, customer, delivery location, fixed source depot, requested date, active demand dimensions in kg/m³, time window (`earliest`, `latest`), explicit type (`HARD`/`SOFT`), optional per-order `max_allowed_lateness_seconds` (`>= 0`, or explicit `null` with `uncapped_lateness: true` when uncapped) and `lateness_penalty_rate` (canonical minor currency/proxy units per second late) overrides (for `SOFT`), service override, compatibility requirements, status, source/import reference, lifecycle timestamps.
+- `Order`: company, ORP ID, optional company external reference, customer, delivery location, fixed source depot, requested date, active demand dimensions in kg/m³, time window (`earliest`, `latest`), explicit type (`HARD`/`SOFT`), optional per-order `max_allowed_lateness_seconds` (`>= 0`, or explicit `null` with `uncapped_lateness: true` when uncapped) and `lateness_penalty_rate` (canonical minor currency/proxy units per second late) overrides (for `SOFT`), service override, compatibility requirements, `assignment_mode` (`MANDATORY` | `OPTIONAL`, default `OPTIONAL` when partial plans are permitted so overloaded days can surface unassigned orders with reasons rather than failing silently; `MANDATORY` prohibits leaving the order unassigned), status, source/import reference, lifecycle timestamps.
 - Each order has exactly one delivery location and one source depot. Unknown depot/location is a data review/block state, not solver infeasibility.
 - `OrderRevision`: original value, accepted value, unit, source (`MANUAL`, file/sheet/row/column, API), actor, time, reason. Preserve every correction.
 - Possible duplicate references link the new row/order to the older open/in-progress order using explicit deterministic match criteria: exact normalized `external_reference` match (or, when `external_reference` is absent, exact `(customer_id, delivery_location_id, requested_date)` match) against open/in-progress orders, displaying older status/date for human review. Completed historical references are not auto-flagged as blocking duplicates. No merge/delete automation.
@@ -68,7 +68,7 @@ This is a logical model, not a final normalized SQL schema. Events may be separa
 
 - `Depot`: company, ID/reference, coordinates, operating window and source/provenance.
 - `Vehicle`: company, ID/reference, active capacities for configured dimensions, regular `work_window`, `max_route_duration_seconds`, optional fixed/variable operating rates, compatibility attributes, active flag.
-- `VehicleDailyOverride`: `vehicle_id`, `service_date`, optional `available` flag, optional `work_window_override` and `max_route_duration_override`, `actor`, `updated_at`. Precedence rule: when a `VehicleDailyOverride` exists for `requested_date`, it strictly replaces regular `work_window`/`max_route_duration_seconds` for that run (no silent fallback if `available=false`); the resolved per-date schedule is frozen inside `RunSnapshot`.
+- `VehicleDailyOverride`: `vehicle_id`, `service_date`, `available` boolean (defaults to `true` if omitted; `available=false` explicitly excludes the vehicle from that date's run with no fallback to regular `active` status), optional `work_window_override`, optional `max_route_duration_override`, `actor`, `updated_at`. Precedence rule: when a `VehicleDailyOverride` exists for `requested_date` and `available=true`, any provided non-null override field strictly replaces the corresponding regular `Vehicle` field, while any omitted/`null` override field **inherits** the corresponding regular `Vehicle` value (partial overrides of only `work_window` or only `max_route_duration_seconds` are valid; at least one of `available=false`, `work_window_override`, or `max_route_duration_override` must be supplied). The resolved per-date schedule is frozen inside `RunSnapshot`.
 - One vehicle may participate in one route/trip at most in a planning run. Breaks and multi-trip are excluded.
 
 ### Import batch and row review
@@ -229,12 +229,12 @@ Only a human-reviewed, deterministic-domain-validated result may become part of 
 
 ## 9. Contract-level invariants
 
-1. `assigned_order_ids ∪ unassigned_order_ids = selected_order_ids`; sets are disjoint; no duplicated visit; no mandatory order is silently omitted.
+1. `assigned_order_ids ∪ unassigned_order_ids = selected_order_ids`; sets are disjoint; no duplicated visit; no order with `assignment_mode = MANDATORY` is unassigned or omitted, and every unassigned `OPTIONAL` order is explicitly reported in `unassigned_orders` with a diagnostic reason code.
 2. Every route uses a selected, compatible vehicle and the order's fixed source depot; capacities respect every company-active dimension.
 3. Schedule replay includes departure, directed travel, waiting, service, return, vehicle shift and max duration. Hard and soft window semantics are distinguished.
 4. Objective is independently recomputed using the exact documented integer scale and cost basis. Distance proxy is labelled and not described as actual spend, savings, or ROI.
 5. An approval references one plan version and actor/time. Any subsequent edited plan requires a new verification and approval.
 6. A company-scoped request cannot read or mutate another company's record even if an ID is guessed or submitted.
 7. Every row-level import finding is traceable to original file/sheet/row/column/value. Every correction has actor/time.
-8. Job retries and execution event retries are idempotent; PostgreSQL records the durable result.
+8. Job retries, broker-publication reconciliation, and execution event retries are idempotent; PostgreSQL records the durable result and prevents duplicate business effects if queue publication fails after DB commit.
 9. AI outputs remain non-executable drafts only: AI cannot mutate canonical inputs, solver outputs, or verification metrics, and cannot bypass deterministic validation, `SolutionVerifier`, or mandatory human approval.
