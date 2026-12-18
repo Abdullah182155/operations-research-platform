@@ -1,8 +1,11 @@
 # ORP Engineering Reference
 
 **Document Purpose:** Default consolidated context for Phase 2 (Planning & Architecture) and Phase 3 (Implementation) work on the Operations Research Platform (ORP).  
-**Last Updated:** 2026-12-13  
-**Current Phase:** Research & Discovery documented; next phase is **Planning & Architecture**.
+**Last Updated:** 2026-12-15
+
+**Current Phase:** **Phase 2 — Planning & Architecture**. A planning package is prepared for owner review; application implementation has not begun.
+
+> **Phase 2 planning package:** Treat [`phase-2/ORP-PHASE-2-PLAN.md`](phase-2/ORP-PHASE-2-PLAN.md) as the detailed release scope baseline; [`phase-2/ORP-ARCHITECTURE.md`](phase-2/ORP-ARCHITECTURE.md) as the proposed component/application flow; [`phase-2/ORP-DATA-AND-API-CONTRACTS.md`](phase-2/ORP-DATA-AND-API-CONTRACTS.md) as conceptual contracts; and [`phase-2/ORP-BENCHMARK-AND-ACCEPTANCE.md`](phase-2/ORP-BENCHMARK-AND-ACCEPTANCE.md) as the not-yet-executed evaluation plan. The supplied owner context further constrains the earlier Phase 1 breadth: staff-entered execution only, no driver/customer product surface or live traffic, and no named external connector or second OR domain in the planned release. Technology options remain candidates unless explicitly marked as owner direction.
 
 ---
 
@@ -18,8 +21,8 @@ The project owner has explicitly established the following strategic directions:
 
 1. **Full Logistics Platform Vision (Built in Stages):** ORP is **not** a single route-optimization utility or isolated MVP tool. It is intended to become a **complete logistics and distribution platform** built in ordered engineering stages:
    - **Stage 1 (Build Order 1 — Shared Foundations & Smart Dispatch / Route Optimization):** Shared domain/platform foundations plus constrained dispatch and route optimization.
-   - **Stage 2 (Build Order 2 — Dispatch Execution & Live Monitoring):** Driver-ready route handoff, live delivery status/ETA monitoring, and exception handling.
-   - **Stage 3 (Build Order 3 — Broader Logistics Integration & Multi-Problem OR Expansion):** Multi-depot/extended logistics workflows, business-system integration paths, operational analytics, and platform extensibility to additional OR domains.
+   - **Stage 2 (Build Order 2 — Dispatch Execution & Monitoring):** Staff-entered execution status, static-matrix ETA estimates, and approval-gated exception replanning.
+   - **Stage 3 (Build Order 3 — Broader Logistics Integration & OR Expansion):** Scope remains open for targeted research. Generic integration contracts, additional operational reports, and further optimization domains are proposals, not approved release requirements.
    - **Stages Are Build Order Only:** Dividing implementation into Stages 1–3 governs engineering sequence and modularity; **completing Stage 1 alone does NOT authorize customer outreach**.
 2. **Build-Full-Platform-First Commercial Sequence:** The user has explicitly decided **not** to contact logistics companies or conduct customer interviews before completing the **full agreed logistics and distribution platform**. Customer outreach begins only after the agreed platform scope passes its completion criteria.
 3. **Evidence Boundary:** Because no primary customer interviews, historical company-data trials, or live deployments have been conducted, **market demand, customer fit, willingness to pay, pricing acceptance, and operational ROI are NOT validated**. Future agents and documents must never present desk-research hypotheses or vendor claims as validated customer evidence.
@@ -31,9 +34,9 @@ Grounded strictly in the Phase 1 research reports, the planned full platform cov
 
 | Build Stage | Planned Modules (Research-Grounded) | Open Decisions / Needs Further Research (Phase 2) |
 | :--- | :--- | :--- |
-| **Stage 1: Shared Foundations & Smart Dispatch / Route Optimization** | Canonical domain schemas; CSV/Excel order/fleet/depot ingestion (`lat, lon` primary intake); deterministic input validation & pre-solve diagnostics; `MatrixProvider` abstraction; `SolverAdapter` for `CVRPTW` + heterogeneous fleet + optional/unassigned orders + max route duration; async job execution & What-If scenario comparison; 5-layer `SolutionVerifier` & unassigned-order explanations; optional schema-guided AI formulation assistant; human review/approval gate. | Final backend/frontend/DB/worker stack; local OR-Tools vs. PyVRP vs. VROOM benchmark winner; default lexicographic vs. calibrated-penalty drop mode; hard vs. soft time-window defaults; coordinate onboarding UX. |
-| **Stage 2: Dispatch Execution & Live Monitoring** | Driver-ready dispatch plan handoff; live route/stop execution status and progress visibility; customer/dispatcher ETA updates; proof-of-delivery (POD) / handover tracking; exception handling and re-planning for delays, new orders, or vehicle unavailability. | Driver interface form factor (mobile web vs. dedicated app); offline sync needs; notification channels; exact POD capture scope; static vs. live-traffic / dynamic re-optimization depth *(needs additional technical research)*. |
-| **Stage 3: Broader Logistics Integration & Multi-Problem OR Expansion** | Multi-depot (`MDVRP`) and extended routing variants; external business-system integration paths (API/webhooks/ERP/TMS/order-system import-export); operational cost, utilization, and SLA reporting; modular registry for additional OR problem domains (e.g., shift scheduling, facility/network allocation). | Which extended routing variants (e.g., pickup-and-delivery, multi-trip) and ERP/e-commerce connectors are required before outreach; which non-routing OR modules enter initial full-platform scope *(needs dedicated Phase 2 scoping/research)*; OSM ODbL redistribution review. |
+| **Stage 1: Shared Foundations & Smart Dispatch / Route Optimization** | Canonical domain schemas; CSV/Excel order/fleet/depot ingestion (`lat, lon` primary intake); multi-depot `CVRPTW` with heterogeneous fleet + optional/unassigned orders + max route duration; deterministic input validation & pre-solve diagnostics; `MatrixProvider` abstraction; async job execution; 5-layer `SolutionVerifier`; optional schema-guided AI formulation assistant; human review/approval gate. | Final backend/frontend/DB/worker stack; local OR-Tools vs. PyVRP vs. VROOM benchmark winner; objective/drop policy; hard vs. soft time-window defaults; coordinate onboarding UX; What-if comparison is proposed pending scope decision. |
+| **Stage 2: Dispatch Execution & Monitoring** | Dispatcher handoff through existing company channels; staff-entered status/progress events; static-matrix ETA estimates labelled as estimates; failed-delivery reason; approved re-planning of remaining deliveries; planned-vs-recorded actual and exception reporting. | Event transition policy and exact staff ETA presentation; richer POD needs separate scope. Driver UI, GPS, customer notifications, live traffic, and driver messaging are excluded from this release. |
+| **Stage 3: Broader Logistics Integration & OR Expansion** | No additional feature is approved yet. | Generic integration contracts, additional operational reports, and new OR domains remain proposed/open for targeted research and owner approval. Named connectors and extended routing variants are not approved requirements. OSM ODbL and ORP software license review remain required before distribution. |
 
 #### Completion Criteria Before Customer Outreach
 
@@ -170,19 +173,19 @@ Per `AGENTS.md` and `ai-assisted-modeling.md`:
 - Road matrix candidate: self-hosted scoped regional **OSRM** via a `MatrixProvider` abstraction; coordinate-first intake.
 - Verification candidate: deterministic 5-layer pipeline with a mandatory **`SolutionVerifier`** gate.
 
-### C. Unresolved Decisions (To Resolve in Phase 2 — Planning & Architecture)
-1. **Full Logistics Platform Scope Lock:** Exact module boundaries and feature depth across Stages 1, 2, and 3 required to satisfy pre-outreach completion criteria (including driver interface form factor, POD depth, dynamic traffic/re-planning needs, ERP/API connectors, and which non-routing OR modules enter the release).
-2. **Final Technology Stack:** Backend framework, frontend framework, database/job persistence, and worker mechanism.
-3. **Local Benchmarks & Sizing:** Controlled benchmarks of OR-Tools vs. PyVRP vs. VROOM and local OSRM extract RAM/build/latency tests on the 16 GB RAM workstation.
-4. **Objective & Drop Policy:** Default lexicographic vs. calibrated-penalty mode for unassigned orders, and hard vs. soft time-window support in Stage 1.
-5. **Coordinate / Geocoding UX:** How operators supply or validate `lat, lon` coordinates without violating public Nominatim limits.
-6. **Legal & Licensing Review:** OSM ODbL Share-Alike assessment for stored/output routes and selection of ORP's own software license (`README.md`).
+### C. Remaining Decisions and Gates
+1. **Scope confirmation:** Detailed release scope is in [`phase-2/ORP-PHASE-2-PLAN.md`](phase-2/ORP-PHASE-2-PLAN.md). Driver UI, customer portal, GPS, live traffic, named connectors, and a second OR domain are scoped out for this release.
+2. **Technology finalization:** FastAPI/PostgreSQL are owner-provided directions; React, Celery/Redis exact version/license, and deployment topology must be finalized for implementation.
+3. **Local benchmarks & sizing:** Controlled comparison of OR-Tools vs. PyVRP vs. VROOM and local OSRM extract RAM/build/latency tests on target hardware are specified but not yet executed.
+4. **Objective policy:** Unresolved. Benchmark candidate policies against operating cost, time, fleet size, and partial service trade-offs; then obtain an owner decision. No served-count-first or lexicographic default is selected. Use configured operating costs where available, otherwise a clearly labelled proxy.
+5. **Coordinate/data UX:** Coordinate-first intake, review of suspicious/missing locations, and no silent correction are in the planning baseline; detailed map-pin workflow is an implementation design item.
+6. **Legal & licensing review:** OSM ODbL assessment, ORP software license, retention/privacy, and redistribution policy remain open before commercial distribution.
 
 ---
 
 ## 10. Source Map (Retained Phase 1 Research Reports)
 
-Consult only the specific report(s) relevant to your task:
+Consult only the specific report(s) relevant to your task. Phase 2 planning artifacts are linked at the start of this reference and are the detailed planning baseline:
 
 | Topic | Retained Report | What It Covers |
 | :--- | :--- | :--- |
