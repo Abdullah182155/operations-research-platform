@@ -1,47 +1,57 @@
 # Operations Research Platform (ORP)
 
-An extensible, open-source-first platform for solving complex operational problems through Operations Research (OR), mathematical optimization, independent solution verification, and optional AI-assisted decision support.
+A modular platform built on open-source optimization, data, and infrastructure dependencies for solving complex operational problems through Operations Research (OR), mathematical optimization, independent solution verification, and optional AI-assisted decision support.
 
 ## Vision & Product Direction
 
-ORP is designed as a **complete logistics and distribution platform**, built in ordered engineering stages. The stages define build order only; completing Stage 1 alone does not authorize customer outreach:
+ORP is designed as a **complete, staff-facing logistics and distribution web platform** (Arabic/English with RTL/LTR), built in ordered engineering stages. **The stages define build order only; completing Stage 1 alone does not authorize customer outreach:**
 
-1. **Stage 1 — Shared Foundations & Smart Dispatch / Route Optimization:** Canonical operational schemas, CSV/Excel ingestion, multi-depot constrained vehicle routing (`CVRPTW` + extensions), independent solution verification, optional schema-guided AI intake, and human approval. What-if scenario comparison remains proposed pending a scope decision.
-2. **Stage 2 — Dispatch Execution & Monitoring:** Staff-entered delivery status and exception events, static-matrix ETA estimates, approval-gated replanning, and planned-versus-recorded reporting. Driver UI/GPS, customer portal and notifications, and live traffic are out of this release.
-3. **Stage 3 — Broader Logistics Integration & OR Expansion:** Scope remains open for targeted research. Generic integration contracts, additional operational reports, and any further optimization domains are proposals, not approved release requirements. Named external connectors and a second OR domain require separate research and approval.
+1. **Stage 1 — Shared Foundations & Smart Dispatch / Route Optimization:** Company-scoped web foundations, canonical operational schemas, CSV/XLSX ingestion with traceable review, `lat/lon` coordinate-first intake, multi-depot constrained vehicle routing (`CVRPTW` + heterogeneous fleet + both Hard/Soft time windows + optional unassigned-order resolution + max duration), What-if scenario comparison, independent solution verification, optional local AI intake drafts, and human approval before PDF/XLSX export.
+2. **Stage 2 — Dispatch Execution & Monitoring:** Dispatcher handoff via existing company channels, append-only staff-entered delivery/failure events, static-matrix estimated ETAs, approval-gated replanning, and planned-versus-recorded actual reporting. *Driver UI/GPS, customer portal/notifications, live traffic, and media POD capture are out of this release.*
+3. **Stage 3 — Broader Logistics Integration & OR Expansion:** *Open for targeted research; no feature is approved as a release requirement yet.* Generic integration contracts, extra operational reports, named external connectors, and any second OR domain require separate research and owner approval.
 
-See [`docs/ORP-ENGINEERING-REFERENCE.md`](docs/ORP-ENGINEERING-REFERENCE.md#1-product-purpose-scope--user-direction) for the full scope table and completion criteria before customer outreach.
+See [`docs/planning-reference.md`](docs/planning-reference.md) for the consolidated Phase 2 baseline and [`planning/product-scope-and-plan.md`](planning/product-scope-and-plan.md#9-definition-of-complete-platform-before-customer-outreach) for the completion criteria before customer outreach.
 
-> **Commercial discovery note:** The project owner has decided to complete the full agreed logistics and distribution platform before contacting logistics companies or conducting customer interviews. Desk research is documented; market demand, customer fit, willingness to pay, and operational ROI remain unvalidated.
+> **Commercial discovery note:** The project owner has decided to complete the full agreed logistics and distribution platform before contacting logistics companies or conducting customer interviews. Desk research is documented; **market demand, customer fit, willingness to pay, and operational ROI remain unvalidated**.
 
 ## Core Principles
 
 - **Operations Research first:** Mathematical optimization models and solvers calculate solutions; AI never invents or verifies mathematical results.
-- **AI-optional core:** Business logic and optimization workflows work independently of external AI providers. Optional AI is limited to schema-guided problem formulation.
-- **Independent verification:** Every solver output must pass deterministic pre-solve validation and post-solve feasibility and objective checks before display.
-- **Human review:** Critical operational dispatch decisions require explicit human review and approval.
+- **AI-optional core:** Business logic and optimization workflows work independently of external AI providers. Optional local AI is limited to reviewed draft column mapping, schema-guided constraint extraction, and grounded result narration.
+- **Independent verification:** Every solver output must pass deterministic pre-solve checks and post-solve feasibility and objective verification before approval or export.
+- **Human review:** Critical operational dispatch decisions, data corrections, unassigned-order resolution, and exception replanning require explicit human review and approval.
 - **Modular and cost-conscious:** Maintain a clean modular monolith using free, open-source technologies without mandatory paid external APIs.
 
 ## Current Status
 
-**Phase 2 — Planning & Architecture:** A reviewable planning package has been prepared in [`docs/phase-2/`](docs/phase-2/). Phase 1 desk research remains the evidence base; solver, matrix, LLM, deployment, and licensing choices identified as candidates are not presented as measured or approved selections. Phase 3 implementation has not been authorized by the planning documents.
+**Phase 2 — Planning & Architecture (Baseline Documented; Pending Owner Sign-Off & Benchmarks):**
 
-- Technical and product/market desk research reports are retained in [`research/`](research/).
-- Engineering consolidation and Phase 2 starting context live in [`docs/ORP-ENGINEERING-REFERENCE.md`](docs/ORP-ENGINEERING-REFERENCE.md).
-- Phase 2 scope, architecture, domain/API contracts, and benchmark/acceptance plans live in [`docs/phase-2/ORP-PHASE-2-PLAN.md`](docs/phase-2/ORP-PHASE-2-PLAN.md), [`docs/phase-2/ORP-ARCHITECTURE.md`](docs/phase-2/ORP-ARCHITECTURE.md), [`docs/phase-2/ORP-DATA-AND-API-CONTRACTS.md`](docs/phase-2/ORP-DATA-AND-API-CONTRACTS.md), and [`docs/phase-2/ORP-BENCHMARK-AND-ACCEPTANCE.md`](docs/phase-2/ORP-BENCHMARK-AND-ACCEPTANCE.md).
-- Coding agent workflow and rules live in [`AGENTS.md`](AGENTS.md).
+- The Phase 2 planning package lives in [`planning/`](planning/) and is consolidated in [`docs/planning-reference.md`](docs/planning-reference.md).
+- Phase 1 technical and product desk research remains retained in [`research/`](research/) and consolidated in [`docs/research-reference.md`](docs/research-reference.md).
+- **Phase 3 (Implementation) is NOT yet authorized** pending owner decisions (`planning/product-scope-and-plan.md` §10), local solver/matrix benchmarks (`planning/benchmark-and-acceptance.md`), and legal/licensing reviews.
 
 ## Project Roadmap
 
-1. Research & Discovery
-2. Planning & Architecture
-3. Implementation
-4. Evaluation & Improvement
+1. **Phase 1 — Research & Discovery** *(Desk research documented in `research/` and consolidated in `docs/research-reference.md`; customer outreach deferred until full agreed platform completion)*
+2. **Phase 2 — Planning & Architecture** *(Baseline documented in `planning/` and `docs/planning-reference.md`; open owner gates and local benchmarks remain before Phase 3 authorization)*
+3. **Phase 3 — Implementation** *(Build order: Stage 1 foundations & dispatch/route optimization → Stage 2 execution & monitoring → Stage 3 only if scoped and approved)*
+4. **Phase 4 — Evaluation & Improvement** *(Correctness, verifier mutation tests, security, resource benchmarks, E2E acceptance, and post-completion commercial outreach)*
 
-## Documentation & Research Map
+## Technology Direction (Phase 2 Baseline)
 
-- **Default Engineering Context:** [`docs/ORP-ENGINEERING-REFERENCE.md`](docs/ORP-ENGINEERING-REFERENCE.md)
+- **Owner-Approved Stack Direction:** **FastAPI** (backend API/services), **PostgreSQL** (authoritative source of truth), **Celery + Valkey (`BSD-3-Clause`)** *(over Redis 7.4+/8 for async job queue transport using `redis-py` / `redis://` wire compatibility unless native `valkey://` is verified for pinned versions; exact versions pinned and integration-tested in Phase 2)*, and **React + TypeScript + Vite** (staff web SPA). Architecturally supports both shared multi-tenant and per-company installs.
+- **Candidates Pending Benchmarks / Final Approval:** Local **OSRM** over a scoped Cairo-area/Egypt OSM extract (`MatrixProvider`), **Google OR-Tools / PyVRP / VROOM** (`SolverAdapter` benchmark — noting `OR-Tools` is currently the only OSS candidate natively covering Soft TW + total route span), and optional **Ollama / llama.cpp** (`LLMProvider`).
+
+## Documentation Map
+
+- **Phase 2 Planning Context (Default for Planning & Pre-Implementation):** [`docs/planning-reference.md`](docs/planning-reference.md)
+- **Phase 1 Research Context:** [`docs/research-reference.md`](docs/research-reference.md)
 - **Coding Agent Instructions:** [`AGENTS.md`](AGENTS.md)
+- **Phase 2 Planning Baseline (`planning/`):**
+  - [`product-scope-and-plan.md`](planning/product-scope-and-plan.md) — Product scope, stages, exclusions, operating rules, roles/screens, open decisions, outreach gates
+  - [`architecture.md`](planning/architecture.md) — Modular monolith components, architecture/sequence/deployment diagrams, state boundaries, security/privacy
+  - [`data-and-api-contracts.md`](planning/data-and-api-contracts.md) — Logical ER model, canonical units, envelopes, status vocabularies, `/api/v1` resource map, invariants
+  - [`benchmark-and-acceptance.md`](planning/benchmark-and-acceptance.md) — Solver/OSRM benchmarks, verifier mutation tests, security/AI/resource/E2E acceptance gates
 - **Technical Research (`research/`):**
   - [`operations-research-fundamentals.md`](research/operations-research-fundamentals.md) — OR fundamentals, LP/IP/MILP, NP-hardness, exact vs. heuristic methods
   - [`logistics-optimization-problems.md`](research/logistics-optimization-problems.md) — VRP, CVRP, VRPTW, optional visits, and heterogeneous fleet formulations
@@ -57,4 +67,4 @@ See [`docs/ORP-ENGINEERING-REFERENCE.md`](docs/ORP-ENGINEERING-REFERENCE.md#1-pr
 
 ## License
 
-To be determined.
+Proprietary — All Rights Reserved *(provisional commercial license subject to final review alongside OSM ODbL review—required before Phase 3 map/export persistence freeze and again before commercial distribution—and third-party dependency checks).*

@@ -10,13 +10,15 @@ Specify how ORP will evaluate mathematical correctness, solution quality, runtim
 
 ## 2. Test environment and reproducibility record
 
-Initial target: Windows + WSL2/Linux containers, 16 GB RAM, Intel Core i7-6810, 4 GB VRAM, 50–100 GB available disk. Run Celery in Linux and start with one heavy worker. Record machine/OS/container details, worker concurrency, versions, commit/build ID, solver parameters, map extract date/region/profile, OSRM flags (including table-size/batching configuration), matrix hash, scenario snapshot hash, and whether the browser/IDE/other model was active.
+Initial target: Windows + WSL2/Linux containers, 16 GB host RAM, Intel Core i7-6810, 4 GB VRAM, 50–100 GB available disk. Note: WSL2 defaults to ~50% of Windows host RAM (~7.7 GiB observable in WSL2) unless configured via `.wslconfig`, and Docker may need to be installed/enabled or replaced with native WSL2 services (`postgresql`, `valkey`/`redis-server`, `osrm-backend`). Run Celery in Linux and start with one heavy worker. Record machine/OS/container details, WSL2 RAM cap, worker concurrency, versions, commit/build ID, solver parameters, map extract date/region/profile, OSRM flags (including table-size/batching configuration), matrix hash, scenario snapshot hash, and whether the browser/IDE/other model was active.
 
 Keep synthetic benchmark data deterministic and versioned. No real customer data is available or assumed. Any future customer data must be anonymized and authorized before benchmark use.
 
 ## 3. Solver comparison protocol
 
-Compare OR-Tools, PyVRP, and VROOM behind equivalent adapters against the same canonical problem instances. Use the same directed travel/distance matrices, constraints, objective policy, time budget, vehicle/order compatibility, and optional-order rules to the extent each adapter can express them. Document any unsupported feature rather than weakening only one candidate's problem.
+Compare OR-Tools, PyVRP, and VROOM behind equivalent adapters against the same canonical problem instances across two explicit benchmark tracks:
+- **Track A (Shared Open-Source Hard-TW Parity):** Benchmark `OR-Tools`, open-source `PyVRP` (MIT), and `VROOM` (`BSD-2-Clause`) on shared Hard-TW instances using identical directed matrices, active capacities, and optional-order penalties. *Important feature-parity limits:* open-source `PyVRP` supports multi-depot and multi-dimensional capacities, **but arbitrary vehicle-client compatibility constraints are a PyVRP Enterprise feature** (so arbitrary vehicle-order restrictions—or enforcing fixed source depot per order when depot fleets overlap—cannot be expressed natively in `PyVRP OSS` without per-depot splitting when depot fleets are strictly disjoint; unsupported multi-depot/compatibility constraints must be logged explicitly rather than silently altered); `VROOM` expresses compatibility/fixed-depot binding via `skills` and measures driving time (`max_travel_time`) rather than total route span (`drive + wait + service`), which must be noted transparently.
+- **Track B (Full Stage 1 Feature Parity):** Evaluate full Stage 1 constraints including **soft time windows with lateness penalties** (`lateness_seconds * lateness_penalty_rate`), **total route duration (`drive + wait + service`)**, arbitrary vehicle-order compatibility, and fixed-depot multi-depot runs. *Audit note:* open-source core `PyVRP` lacks native penalized soft time windows (open upstream issue #631), and `VROOM`'s optimization mode enforces hard time windows only (`-c` custom plan mode evaluates soft/violated constraints only on a fixed pre-supplied route order, not free route optimization)—so unsupported features must be documented explicitly rather than weakening OR-Tools' benchmark cases.
 
 ### Instance sizes
 
@@ -41,6 +43,8 @@ Add vehicle/order count combinations within 2–50 vehicles where appropriate; t
 - Matrix unreachable/error cells and malformed input; verify explicit failure with no silent fallback.
 - Time-limit with verified candidate and time-limit without candidate.
 - Compare candidate objective policies across configured operating cost, distance/time proxies, fleet size, and unassigned-order trade-offs. Do not assume served-count-first or lexicographic priority; do not require per-order priorities.
+- **Celery + Valkey Queue Integration & Retry Benchmark:** Using the pinned `celery`, `kombu`, `redis-py`, and `valkey` versions and the verified broker scheme (`redis://` via `redis-py` unless upstream `valkey://` is verified), execute live queue enqueue, single heavy worker execution, broker/worker restart, duplicate message delivery, and idempotency checks against PostgreSQL before Phase 3 authorization.
+- **DB-Commit vs. Broker-Publish Recovery Case (planned before Phase 3 authorization):** Persist a `PlanningRun` (`status = QUEUED`) and its durable outbox/reconciliation record (`broker_enqueued_at = NULL` or transactional `job_outbox` row per [`planning/architecture.md`](architecture.md#7-failure-and-state-boundaries) §7) in PostgreSQL, then simulate broker publication failure or publisher crash before successful acknowledgement. Verify that the outbox publisher or reconciliation process retries with the same `run_id` and `idempotency_key` until the job is eventually delivered. Simulate duplicate publication/delivery and verify there is no duplicate `PlanningRun`, `PlanVersion`, approval, result, or KPI effect. *(Planned acceptance requirement only—do not execute now or set arbitrary recovery-time thresholds before baseline measurement.)*
 - Scenario retry, worker restart, duplicate queue delivery, and event/API idempotency cases.
 
 ### Measurements
@@ -53,16 +57,16 @@ Add vehicle/order count combinations within 2–50 vehicles where appropriate; t
 
 Report quality and runtime trade-offs by instance, constraint family, and objective policy. The owner selects an objective policy after reviewing these trade-offs. Solver winner is a documented decision after results, license/package audit, and correctness pass. Do not select based only on one aggregate runtime or an unverified objective value.
 
-What-if scenario comparison is proposed and remains outside release acceptance unless the owner approves it. If approved, add paired-scenario measurements using controlled changes to fleet availability, service durations, and order count.
+What-if scenario comparison is owner-confirmed in Stage 1; include paired-scenario measurements using controlled changes to fleet availability, service durations, and order count, verifying original snapshots remain immutable.
 
 ## 4. Road matrix evaluation
 
-- Use a scoped Cairo-area OpenStreetMap extract and local OSRM candidate. Record extract timestamp, source, profile, OSRM version, preprocessing command/configuration, storage footprint, peak RAM, preprocessing duration, query latency, and coverage/unreachable pairs.
-- Exercise 10, 50, 100, 250, and 500 stops. A full directed table at 500 stops is about 251,001 cells; verify supported OSRM table limits or documented deterministic batching and merge behavior.
+- Use a scoped Cairo-area OpenStreetMap extract and local OSRM candidate (noting Geofabrik's public `egypt-latest.osm.pbf` snapshot was ~171 MB on 2026-12-18 and daily snapshot sizes vary; record exact downloaded filename, byte size, and date, and clip Cairo with `osmium` if testing a city-only extract vs. full Egypt). Record extract timestamp, source, profile, OSRM version, preprocessing command/configuration, storage footprint, peak RAM, preprocessing duration, query latency, and coverage/unreachable pairs.
+- Exercise 10, 50, 100, 250, and 500 stops. Because `osrm-routed` defaults to `--max-table-size=100` **locations** per `/table` request ($100 \times 100 = 10{,}000$ cells max by default), 500 delivery stops + 1 depot = **501 locations** (`251,001` directed matrix cells; or `250,000` if 500 includes the depot), exceeding the default limit and requiring explicit `--max-table-size` tuning or deterministic sub-matrix batching and merge verification.
 - Check matrix dimensions, diagonal, finite/nonnegative values, directional asymmetry, missing pairs, and units. Hash the final matrix and bind it to the planning snapshot.
 - Haversine/circuity is only a deterministic test/demo provider and must be labelled approximate; it is not acceptance evidence for commercial road ETA.
 - Compare matrix outputs against a small hand-inspected route sample for gross data/profile errors; this is not a traffic accuracy claim.
-- Complete OSM attribution/ODbL distribution review before any externally distributed map-derived artifacts.
+- Complete OSM attribution and ODbL review (`Produced Work` vs. `Derivative Database` classification for stored/exported routes and matrices) before Phase 3 map/export persistence design freeze, and re-verify prior to commercial distribution.
 
 ## 5. Independent mathematical verification suite
 
@@ -87,19 +91,19 @@ Solver “success” alone is never acceptance. Any verifier defect is a release
 - Cross-company access tests for list/read/create/update/import/run/approval/export/events/reports, including guessed IDs and tampered company fields; deny access consistently and leave no cross-tenant side effect.
 - Role tests for Admin/Dispatcher and users with both roles; API-side authorization must match UI affordances.
 - Approval cannot occur for failed/unrun verification or unresolved unassigned orders. Export cannot occur for unapproved, edited, or superseded version.
-- API and worker failure cases: matrix service unavailable, Redis duplicate delivery, worker crash/retry, database interruption, solver exception, verifier exception. Failures retain stage/reason and do not create duplicate approval/run artifacts.
+- API and worker failure cases: matrix service unavailable, Valkey duplicate delivery, worker crash/retry, database interruption, solver exception, verifier exception. Failures retain stage/reason and do not create duplicate approval/run artifacts.
 - Keyboard/screen layout and core workflow checks in Arabic RTL and English LTR; verify dates/timezone displays and no mixed-direction corruption in IDs/numeric values.
 - Event history preserves entered time and optional occurrence time; failed delivery requires reason; reports summarize recorded facts only.
 
 ## 7. AI evaluation (optional subsystem)
 
-Use a fixed synthetic/anonymized evaluation set with Arabic, Egyptian Arabic, English, and mixed-language examples for column mapping and constraint extraction. Compare model/runtime candidates separately from model quality (Ollama vs. llama.cpp first; vLLM only if company server needs justify it). Include disabled-LLM baseline.
+Use a fixed synthetic/anonymized evaluation set with Arabic, Egyptian Arabic, English, and mixed-language examples for column mapping and constraint extraction. Compare model/runtime candidates separately from model quality (Ollama vs. llama.cpp first, focusing on 1B–3B `Q4_K_M` quantized models with bounded context such as `2048–4096` tokens that fit within 4 GB VRAM without system-RAM spill; vLLM only if company server needs justify it). Include disabled-LLM baseline.
 
 Measure schema validity, correct supported-constraint extraction, source-quote fidelity, ambiguity detection/questioning, invented/omitted constraints, review edit rate, factual grounding of explanations, latency, peak RAM/VRAM, and interference with concurrent optimization. Critical failures include invented constraint, omitted mandatory constraint, failure to ask about ambiguity, unsupported schema output, any mathematical assertion treated as verified, or any core workflow blocked when AI is unavailable. Review exact model license and commercial/internal deployment rights before adoption.
 
 ## 8. Integrated resource and reliability test
 
-Benchmark components independently first, then integrated stack. On the 16 GB workstation, start one heavy Celery worker. Measure baseline OS/app/browser use, OSRM preprocessing, matrix query, solver, local LLM, and combined API/DB/Redis/worker usage. Avoid simultaneous heavy jobs until isolated baseline is recorded; then deliberately test overlap to quantify contention and define admission/concurrency policy.
+Benchmark components independently first, then integrated stack. On the 16 GB workstation, start one heavy Celery worker. Measure baseline OS/app/browser use, OSRM preprocessing, matrix query, solver, local LLM, and combined API/DB/Valkey/worker usage. Avoid simultaneous heavy jobs until isolated baseline is recorded; then deliberately test overlap to quantify contention and define admission/concurrency policy.
 
 Exercise backup and restore for PostgreSQL snapshots/results/approval/events and required map/provider metadata. Demonstrate restoration into a clean environment and confirm a restored plan retains version, audit, and export provenance. Set production SLOs only after baseline measurement and deployment topology selection.
 
@@ -111,7 +115,7 @@ At least one representative synthetic flow must demonstrate:
 2. Dispatcher imports mixed-quality data, reviews row-level findings, and manually corrects/accepts/excludes rows with traceable provenance.
 3. Dispatcher creates a Stage 1 multi-depot plan using explicit hard/soft rules and sees actual job stages.
 4. Solver produces candidate/partial/infeasible/timeout outcomes accurately; verifier independently checks every candidate; unassigned reasons and objective basis are transparent.
-5. Dispatcher resolves every unassigned order, reviews map/table, and approves an exact verified version. Add what-if comparison only if that proposed feature has been approved.
+5. Dispatcher resolves every unassigned order, reviews map/table, compares a what-if scenario (owner-confirmed in Stage 1), and approves an exact verified version.
 6. PDF/XLSX route handoff corresponds to the approved version.
 7. Staff manually record delivery and failure events; history and planned-versus-actual/exception reports reflect recorded times/reasons without driver-fault inference.
 8. Security/tenant, retry/idempotency, backup/restore, Arabic/English and offline-AI paths pass.

@@ -4,13 +4,13 @@
 
 **Date:** 2026-12-15
 
-**Inputs:** `README.md`, `AGENTS.md`, `docs/ORP-ENGINEERING-REFERENCE.md`, retained Phase 1 research, and the owner-provided `PrePlanOpreationResearch.txt` context.
+**Inputs:** `README.md`, `AGENTS.md`, `docs/research-reference.md`, retained Phase 1 research, and owner-provided Phase 2 scoping inputs (rules recorded directly in this baseline; external scratch notes are not committed in the repository).
 
 ## 1. Purpose and evidence boundary
 
-This package turns the project direction and the additional owner context into a reviewable Phase 2 planning baseline: product scope, architecture, data/API contracts, staged delivery, and measurable acceptance/benchmark plans. Phase 1 desk research is evidence about technical options and public information only. It is not evidence of market demand, customer fit, willingness to pay, or ROI. No customer outreach is authorized until the complete agreed platform passes the gates in §9.
+This package turns the project direction and owner scoping rules into a reviewable Phase 2 planning baseline: product scope, architecture, data/API contracts, staged delivery, and measurable acceptance/benchmark plans. Phase 1 desk research is evidence about technical options and public information only. It is not evidence of market demand, customer fit, willingness to pay, or ROI. No customer outreach is authorized until the complete agreed platform passes the gates in §9.
 
-The attached context is treated as project context and product direction where it records scope and operating rules. Its statement that it does not authorize planning files is superseded for this task by the owner's direct request to prepare Phase 2 files. This authorization covers planning documents only; it does not authorize application code, local implementation, or a commit.
+This baseline covers planning documents only; it does not authorize application code, local implementation, or a commit.
 
 ### Decision labels
 
@@ -40,9 +40,9 @@ The stages define build order only. All in-scope stages must be integrated and a
 - Duplicate handling: flag duplicate external references within an upload and possible matches against open/in-progress orders for dispatcher review; do not auto-merge or auto-reject. Completed history is not automatically a duplicate.
 - Primary location intake is validated latitude/longitude. Missing or suspicious locations require human review; no silent geocoding or correction. A dispatcher-confirmed map pin may be reused. Public Nominatim is not a bulk-ingestion dependency.
 - Normalize weight to kg and volume to m³, converting only from explicit source units. Company config selects active capacity dimensions; every active dimension is required. Company default service time may be overridden per order. Vehicle regular hours allow date-specific overrides.
-- CVRPTW baseline with heterogeneous vehicles, multi-depot planning (each order retains its fixed source depot), vehicle compatibility, active capacity dimensions, hard and soft time windows, single trip per vehicle per planning run, and maximum route duration including drive, wait, and service.
+- CVRPTW baseline with heterogeneous vehicles, multi-depot planning where each order retains its fixed source depot *(owner-confirmed in Stage 1)*, vehicle compatibility, active capacity dimensions, hard and soft time windows *(both owner-confirmed in Stage 1; explicit `window_type` required)*, single trip per vehicle per planning run, and maximum route duration including drive, wait, and service.
 - One objective policy per company/run remains to be selected after benchmarking trade-offs among configured operating cost, time, fleet size, and unassigned orders; no per-order priorities are required. Use configured operating rates when provided; otherwise show a clearly labelled distance/time proxy. Expose every unassigned order and reason; before partial-plan approval, dispatcher resolves each one by replan, defer, or exclude.
-- Async plan jobs, immutable run inputs, explicit processing/solver/verification/approval states, deterministic prechecks, independent verification, diagnostic explanations, and run provenance. What-if scenario comparison is proposed and requires an owner scope decision before it becomes a release requirement.
+- Async plan jobs, immutable run inputs, explicit processing/solver/verification/approval states, deterministic prechecks, independent verification, diagnostic explanations, and run provenance. What-if scenario comparison (cloned snapshot + rerun + side-by-side KPI comparison without mutating the original snapshot) is owner-confirmed in Stage 1.
 - Optional self-hosted LLM assistant for reviewed column mapping and draft constraint extraction before solve, plus grounded explanation after solve. Core flow remains usable with the LLM disabled. LLM cannot write solver code, alter results, determine correctness, or bypass human gates.
 - Map and table plan review; plan-version editing creates a new version. PDF/XLSX route exports are available only for the exact approved version.
 - Human approval records the approver and timestamp for the exact plan version. A failed verifier blocks approval and handoff.
@@ -95,19 +95,19 @@ Generic versioned integration contracts, further operational reports, and additi
 |---|---|---|
 | Application shape | Modular monolith with API, domain modules, worker process, and internal adapters. | Planning recommendation; avoid distributed services until measured need. |
 | Backend | FastAPI direction. | Owner-provided technology direction; confirm supported versions during implementation setup. |
-| Persistence | PostgreSQL source of truth for business data, snapshots, jobs, results, approvals, and events. | Owner-provided direction; schema/migration strategy defined in architecture document. |
-| Jobs | Celery worker + Redis broker/result transport; start with one heavy worker. | Redis preferred by owner; exact version/license and deployment terms remain open. PostgreSQL remains authoritative. |
-| Frontend | React candidate for staff web client. | Candidate, not final lock; confirm framework/toolchain before code. |
-| Routing matrix | `MatrixProvider` boundary; local OSRM over a scoped Cairo-area OSM extract is the benchmark candidate. | Must benchmark matrix size/build/RAM/latency and review ODbL redistribution implications. Haversine may be used only for tests/demo, not production ETA claims. |
-| Solver | `SolverAdapter` boundary; benchmark OR-Tools, PyVRP, and VROOM on equal cases. | No winner selected until controlled benchmark. |
+| Persistence | PostgreSQL source of truth for business data, snapshots, jobs, results, approvals, and events. | Owner-provided direction; baseline migration/schema strategy is recorded in [`planning/architecture.md`](architecture.md#1-architecture-goals) §1 (forward-only versioned migrations, e.g., Alembic, finalized at Phase 3 setup). |
+| Jobs | Celery worker + **Valkey (`BSD-3-Clause`)** broker/result transport; start with one heavy worker. | **Owner-approved (2026-12-18)** over Redis 7.4–7.8 (`RSALv2/SSPLv1`) and Redis 8+ (tri-license: `RSALv2 / SSPLv1 / AGPLv3`). Pin compatible `celery`, `kombu`, `redis-py`, and `valkey` versions and verify broker scheme (`redis://` via `redis-py` unless upstream `valkey://` is verified) in Phase 2 integration tests. PostgreSQL remains authoritative. |
+| Frontend | **React + TypeScript + Vite** SPA for staff web client. | **Owner-approved (2026-12-18)**; exact package versions pinned at setup. |
+| Routing matrix | `MatrixProvider` boundary; local OSRM over a scoped Cairo-area OSM extract is the benchmark candidate. | Must benchmark matrix size/build/RAM/latency (clipping Cairo from Geofabrik `egypt-latest.osm.pbf` `~171 MB` on 2026-12-18 or testing full Egypt extract) and complete OSM ODbL review (`Produced Work` vs. `Derivative Database`) before Phase 3 map/export persistence freeze and prior to commercial distribution. Haversine may be used only for tests/demo, not production ETA claims. |
+| Solver | `SolverAdapter` boundary; benchmark OR-Tools, PyVRP, and VROOM on equal Hard-TW cases and test full Stage 1 parity (including soft time windows). | No winner selected until controlled benchmark (noting open-source PyVRP lacks native vehicle-client compatibility and penalized soft time windows, and VROOM optimizes hard time windows only with driving-only `max_travel_time`). |
 | Planning objective | Benchmark candidate policies and their trade-offs across configured cost, time, fleet size, and partial service. Use configured operating costs when provided; otherwise label a proxy. No per-order priority is required. | Open owner decision after benchmark; no default policy is approved. |
-| What-if scenarios | Scenario comparison is a proposed planning capability. | Open scope decision; exclude from release acceptance unless owner approves it. |
-| Time-window semantics | Require explicit hard/soft selection per window; allow soft-window lateness penalty with recorded amount. | Owner-directed ambiguity rule; objective scale and default penalty policy remain open. |
-| LLM | Optional internal LLM adapter; compare Ollama and llama.cpp using fixed Arabic/Egyptian Arabic/English/mixed cases. | No model/runtime selected. Never a dependency for planning or solving. |
+| What-if scenarios | Cloned snapshot + rerun + side-by-side KPI comparison (original snapshot immutable). | Owner-confirmed in Stage 1. |
+| Time-window semantics | Require explicit hard/soft selection per window; allow soft-window lateness penalty with optional `max_allowed_lateness_seconds` and recorded lateness/penalty amount. | Owner-directed ambiguity rule; objective scale, default lateness cap, and penalty policy remain open. |
+| LLM | Optional internal LLM adapter; compare Ollama and llama.cpp (e.g., 1B–3B `Q4_K_M` models suited to 4 GB VRAM) using fixed Arabic/Egyptian Arabic/English/mixed cases. | No model/runtime selected. Never a dependency for planning or solving. |
 | Tracing | OpenTelemetry instrumentation direction; avoid sensitive prompt/address payloads by default. | Jaeger/Phoenix/Langfuse remain optional visualization choices. |
-| Hosting | Linux container/WSL2 for Celery; tenant-aware design. | Shared-hosting vs per-company deployment remains open; develop single-company locally, preserve tenant isolation. |
-| Data retention | Company/deployment policy configurable. | Retention durations and deletion/export policy require owner/legal decision before production. |
-| Legal/license | Track third-party notices; review OSM ODbL and ORP software license. | Must be completed before commercial distribution; ORP license currently undetermined. |
+| Hosting | Linux container/WSL2 for Celery; tenant-aware design supporting **both** shared multi-tenant and per-company installs. | **Owner-approved architectural support for both (2026-12-18)**; develop single-company locally, defer final hosting selection until deployment. |
+| Data retention | Company-configurable; no automatic deletion by default until legal/production policy is set. | **Owner-approved default (2026-12-18)**; final legal durations remain pre-production. |
+| Legal/license | Track third-party notices; review OSM ODbL (`Produced Work` vs. `Derivative Database`); ORP software license recorded as `Proprietary — All Rights Reserved` pending final commercial review. | OSM ODbL and map/export artifact assessment required before Phase 3 persistence freeze and again alongside third-party dependency checks before commercial distribution. |
 
 ## 6. Roles and screens
 
@@ -121,7 +121,7 @@ Required screen areas: Overview; Orders (separate import workflow, list/details,
 
 1. **Planning sign-off:** owner reviews this package and resolves the remaining owner/legal decisions listed in §10. Sign-off is a gate to Phase 3; this document alone does not start implementation.
 2. **Stage 1 foundations:** tenant/auth boundary, canonical schemas, audit/source provenance, import review, manual entry, fleet/depots, localization and layout foundation.
-3. **Stage 1 optimization:** matrix benchmark, solver benchmark, job lifecycle, independent verifier, explanations, map/table review, approval and exact-version exports. Add what-if scenarios only if approved by a separate scope decision.
+3. **Stage 1 optimization:** matrix benchmark, solver benchmark, job lifecycle, independent verifier, explanations, map/table review, what-if scenario comparison *(owner-confirmed in Stage 1)*, approval and exact-version exports.
 4. **Stage 2 execution:** append-only staff events, execution UI, exception handling, approved replanning, and reports.
 5. **Stage 3 research gate:** conduct targeted research and seek owner approval before adding integration contracts, additional operational reports, or further OR domains to release scope.
 6. **Evaluation:** mathematical correctness, security/tenant isolation, resource/performance benchmarks, operational end-to-end run, backup/restore exercise, dependency/legal review.
@@ -151,13 +151,14 @@ Outreach remains blocked until all conditions pass:
 
 ## 10. Open owner/research decisions before Phase 3 or outreach
 
-1. Confirm Stage 1 multi-depot planning; decide whether to include proposed What-if comparison. Stage 3 feature scope remains open for targeted research; generic integrations and extra reports are not approved requirements.
-2. Select the planning objective after benchmarking trade-offs among configured monetary cost, distance/time proxies, fleet size, and unassigned orders; also decide the soft-window penalty policy. Do not assume served-count-first.
-3. Approve target deployment model: shared hosted multi-tenant, per-company installs, or support for both; decide account recovery and administrator access policy.
-4. Set data retention, deletion, and export requirements and timezone/DST policy for historical and planned times.
-5. Complete OSRM/OSM licensing review and select ORP's software license before distribution.
-6. Benchmark and approve the solver, matrix provider configuration, Redis version/license, frontend toolchain, and optional LLM runtime/model.
-7. Determine whether actual production ETA may use a documented static travel-time profile and buffer; live traffic remains excluded absent a suitable, reviewed source.
+1. *(Owner-confirmed 2026-12-18: Stage 1 includes multi-depot with fixed source depot per order, Hard & Soft time windows with explicit `window_type`, and What-if scenario comparison. Stage 3 remains deferred/open for targeted research — Stage 1 + Stage 2 form the agreed pre-outreach release scope.)*
+2. Select the planning objective after benchmarking trade-offs among configured monetary cost, distance/time proxies, fleet size, and unassigned orders; also decide the soft-window lateness cap and penalty policy. Do not assume served-count-first.
+3. *(Owner-confirmed 2026-12-18: support both shared hosted multi-tenant and per-company installs architecturally; choose final hosting topology at deployment. Account recovery/user management is handled by `COMPANY_ADMIN` without requiring a paid external email service.)*
+4. *(Owner-confirmed 2026-12-18: retention is company-configurable with no automatic deletion by default; ambiguous/non-existent DST local times enter `NEEDS_REVIEW` for explicit resolution. Final legal retention durations remain pre-production.)*
+5. Complete OSRM/OSM ODbL (`Produced Work` vs. `Derivative Database` for persisted/exported artifacts) and third-party dependency review before Phase 3 map/export persistence freeze and again prior to commercial distribution. *(Valkey `BSD-3-Clause` approved over Redis 7.4–7.8 `RSALv2/SSPLv1` and Redis 8+ tri-license `RSALv2 / SSPLv1 / AGPLv3`; ORP software license provisionally set to `Proprietary — All Rights Reserved` on 2026-12-18.)*
+6. Benchmark and approve the solver (accounting for Hard-TW vs. Soft-TW and compatibility parity), matrix provider configuration, `Celery` + `Valkey` + `redis-py` pinned versions/scheme (`redis://` unless `valkey://` is verified) via live queue integration tests, and optional LLM runtime/model. *(Frontend toolchain `React + TypeScript + Vite` owner-approved on 2026-12-18.)*
+7. *(Owner-confirmed 2026-12-18: production ETA may use documented static OSRM travel-time profiles + configurable buffer, always labelled `estimated`; live traffic remains excluded absent a suitable, reviewed source.)*
+8. Finalize the **Stage 2 `ExecutionEvent` policy** before Stage 2 implementation: allowed state-transition matrix, role permissions, and compensating-event rules for manual reversals/corrections on append-only history.
 
 ## 11. Source map
 
@@ -166,5 +167,6 @@ Outreach remains blocked until all conditions pass:
 - Matrix, geocoding, resource feasibility: `research/technical-feasibility.md`
 - AI boundaries: `research/ai-assisted-modeling.md`
 - Verification and audit: `research/verification-reliability.md`
-- Consolidated direction: `docs/ORP-ENGINEERING-REFERENCE.md`
-- Screen/operator scope, exclusions, technology preferences and exact working rules: owner-provided `PrePlanOpreationResearch.txt`.
+- Consolidated Phase 1 research direction: `docs/research-reference.md`
+- Consolidated Phase 2 planning reference: `docs/planning-reference.md`
+- Note on repo structure: All Phase 2 planning artifacts reside in top-level `planning/` (using standard `lowercase-kebab-case.md` naming matching `research/`), and consolidated phase references reside in `docs/`; owner scoping rules from initial planning prep are consolidated directly in this package rather than stored as a separate raw scratch file.

@@ -1,11 +1,11 @@
-# ORP Engineering Reference
+# ORP Research Reference
 
-**Document Purpose:** Default consolidated context for Phase 2 (Planning & Architecture) and Phase 3 (Implementation) work on the Operations Research Platform (ORP).  
-**Last Updated:** 2026-12-15
+**Document Purpose:** Historical **Phase 1 (Research & Discovery)** consolidated desk-research baseline for Operations Research Platform (ORP).  
+**Last Updated:** 2026-12-18
 
-**Current Phase:** **Phase 2 — Planning & Architecture**. A planning package is prepared for owner review; application implementation has not begun.
+**Current Phase & Hierarchy:** **Phase 2 — Planning & Architecture**. For active Phase 2 scope, architecture, contracts, benchmarks, and Phase 3 implementation work, use [`planning-reference.md`](planning-reference.md) and [`planning/`](../planning/) as the default, authoritative context (per [`AGENTS.md`](../AGENTS.md)).
 
-> **Phase 2 planning package:** Treat [`phase-2/ORP-PHASE-2-PLAN.md`](phase-2/ORP-PHASE-2-PLAN.md) as the detailed release scope baseline; [`phase-2/ORP-ARCHITECTURE.md`](phase-2/ORP-ARCHITECTURE.md) as the proposed component/application flow; [`phase-2/ORP-DATA-AND-API-CONTRACTS.md`](phase-2/ORP-DATA-AND-API-CONTRACTS.md) as conceptual contracts; and [`phase-2/ORP-BENCHMARK-AND-ACCEPTANCE.md`](phase-2/ORP-BENCHMARK-AND-ACCEPTANCE.md) as the not-yet-executed evaluation plan. The supplied owner context further constrains the earlier Phase 1 breadth: staff-entered execution only, no driver/customer product surface or live traffic, and no named external connector or second OR domain in the planned release. Technology options remain candidates unless explicitly marked as owner direction.
+> **Phase 1 vs. Phase 2 Hierarchy:** This file preserves Phase 1 desk research. Where the Phase 2 package ([`planning-reference.md`](planning-reference.md) and [`planning/product-scope-and-plan.md`](../planning/product-scope-and-plan.md)) records narrower scope exclusions or subsequent owner decisions, **the Phase 2 baseline governs**.
 
 ---
 
@@ -34,9 +34,9 @@ Grounded strictly in the Phase 1 research reports, the planned full platform cov
 
 | Build Stage | Planned Modules (Research-Grounded) | Open Decisions / Needs Further Research (Phase 2) |
 | :--- | :--- | :--- |
-| **Stage 1: Shared Foundations & Smart Dispatch / Route Optimization** | Canonical domain schemas; CSV/Excel order/fleet/depot ingestion (`lat, lon` primary intake); multi-depot `CVRPTW` with heterogeneous fleet + optional/unassigned orders + max route duration; deterministic input validation & pre-solve diagnostics; `MatrixProvider` abstraction; async job execution; 5-layer `SolutionVerifier`; optional schema-guided AI formulation assistant; human review/approval gate. | Final backend/frontend/DB/worker stack; local OR-Tools vs. PyVRP vs. VROOM benchmark winner; objective/drop policy; hard vs. soft time-window defaults; coordinate onboarding UX; What-if comparison is proposed pending scope decision. |
-| **Stage 2: Dispatch Execution & Monitoring** | Dispatcher handoff through existing company channels; staff-entered status/progress events; static-matrix ETA estimates labelled as estimates; failed-delivery reason; approved re-planning of remaining deliveries; planned-vs-recorded actual and exception reporting. | Event transition policy and exact staff ETA presentation; richer POD needs separate scope. Driver UI, GPS, customer notifications, live traffic, and driver messaging are excluded from this release. |
-| **Stage 3: Broader Logistics Integration & OR Expansion** | No additional feature is approved yet. | Generic integration contracts, additional operational reports, and new OR domains remain proposed/open for targeted research and owner approval. Named connectors and extended routing variants are not approved requirements. OSM ODbL and ORP software license review remain required before distribution. |
+| **Stage 1: Shared Foundations & Smart Dispatch / Route Optimization** | Canonical domain schemas; CSV/Excel order/fleet/depot ingestion (`lat, lon` primary intake); multi-depot `CVRPTW` with heterogeneous fleet + Hard/Soft time windows + optional/unassigned orders + max route duration; What-if scenario comparison; deterministic input validation & pre-solve diagnostics; `MatrixProvider` abstraction; async job execution; 5-layer `SolutionVerifier`; optional schema-guided AI formulation assistant; human review/approval gate. | Pinned package versions & `Celery`/`Valkey`/`redis-py` queue integration test; local `OR-Tools`/`PyVRP`/`VROOM` & OSRM benchmarks; objective policy; soft-window lateness cap/penalty defaults; coordinate map-pin UX. *(Direction settled: FastAPI, PostgreSQL, Celery+Valkey, React+TS+Vite.)* |
+| **Stage 2: Dispatch Execution & Monitoring** | Dispatcher handoff through existing company channels; staff-entered status/progress events; static-matrix ETA estimates + buffer labelled as estimates; failed-delivery reason; approved re-planning of remaining deliveries; planned-vs-recorded actual and exception reporting. | Stage 2 `ExecutionEvent` transition/role/compensating-event policy (required before Stage 2 coding). Media POD, driver UI, GPS, customer notifications, live traffic, and driver messaging are excluded from this release. |
+| **Stage 3: Broader Logistics Integration & OR Expansion** | No additional feature is approved yet. | Generic integration contracts, additional operational reports, and new OR domains remain deferred/open for targeted research and owner approval. Named connectors and extended routing variants are not approved requirements. OSM ODbL review is required before Phase 3 map/export persistence freeze and prior to commercial distribution *(provisional software license: `Proprietary — All Rights Reserved`)*. |
 
 #### Completion Criteria Before Customer Outreach
 
@@ -59,7 +59,7 @@ ORP's target operational pipeline separates intake, optimization, verification, 
 4. **Mathematical Optimization:** Run candidate routing/OR solvers asynchronously to generate feasible or partial plans within configured time/search limits.
 5. **Independent Verification:** Re-simulate every returned route and recompute all constraints and objective terms independently outside the solver.
 6. **Human Review & Approval:** Present verified plans, KPIs, and unassigned-order explanations to the operator/dispatcher for explicit review, overrides, and approval before operational dispatch.
-7. **Execution & Monitoring *(Stage 2 Build Order)*:** Support driver-ready plan handoff, execution visibility, tracking/status updates, proof-of-delivery tracking (scope pending Phase 2 lock), and exception re-planning.
+7. **Execution & Monitoring *(Stage 2 Build Order)*:** Support staff route handoff via existing channels, append-only staff-entered execution/failure events, static-matrix ETA estimates, and approval-gated exception re-planning (media POD and driver/GPS feeds are excluded from the Phase 2 baseline).
 
 ---
 
@@ -109,7 +109,7 @@ ORP's target operational pipeline separates intake, optimization, verification, 
 2. **Async Background Job Execution:** Optimization runs can take seconds to minutes and are CPU-bound; execute solves asynchronously (e.g., worker process pool + persistent job state and immutable scenario snapshots) so HTTP requests never block.
 3. **Excel/CSV Ingestion & Canonical Data:** Parse tabular files (`openpyxl`/`pandas`), validate row/cross-field constraints (`Pydantic`), and standardize internal integer units (e.g., seconds, grams/scaled units) shared identically by solvers and verifiers.
 4. **Road Distance/Time Matrices & Geocoding:**
-   - **Primary Candidate:** Self-hosted regional **OSRM** (BSD-2-Clause) over scoped city/country OpenStreetMap extracts. Note: OSRM defaults to `--max-table-size=100`, requiring flag overrides or sub-matrix batching for larger runs (e.g., 500 stops $\approx 251{,}001$ pairs). RAM/disk requirements depend on extract/profile/options and **have not been benchmarked on the target workstation**. OSM data carries **ODbL** attribution and potential Share-Alike obligations requiring legal review if derived datasets are redistributed.
+   - **Primary Candidate:** Self-hosted regional **OSRM** (BSD-2-Clause) over scoped city/country OpenStreetMap extracts. Note: `osrm-routed` defaults to `--max-table-size=100` **locations** per `/table` request (up to $100 \times 100 = 10{,}000$ entries by default), whereas 500 delivery stops + 1 depot = **501 locations** ($501 \times 501 = 251{,}001$ cells; or $500 \times 500 = 250{,}000$ if depot is included in 500), requiring `--max-table-size` override or deterministic sub-matrix batching. RAM/disk requirements depend on extract/profile/options and **have not been benchmarked on the target workstation**. OSM data carries **ODbL** attribution and potential Share-Alike obligations (`Produced Work` vs. `Derivative Database`, depending on output form and reusability) requiring legal review before Phase 3 map/export persistence freeze and prior to commercial distribution.
    - **Prototyping Option Only:** **OpenRouteService (ORS)** public API limits matrices to 3,500 elements plus daily/per-minute account quotas; its self-hosted backend repo is **GPL-3.0**.
    - **Unit-Test Fallback:** Haversine + circuity factor (not accurate enough for production ETAs).
    - **Geocoding Constraint:** Public **Nominatim** limits queries to $\le 1\text{ req/sec}$, restricts bulk jobs to minor one-off tasks under strict caching/single-thread rules, and prohibits systematic queries and resale. **MVP intake should require `lat, lon` coordinates as the primary input.**
@@ -173,13 +173,13 @@ Per `AGENTS.md` and `ai-assisted-modeling.md`:
 - Road matrix candidate: self-hosted scoped regional **OSRM** via a `MatrixProvider` abstraction; coordinate-first intake.
 - Verification candidate: deterministic 5-layer pipeline with a mandatory **`SolutionVerifier`** gate.
 
-### C. Remaining Decisions and Gates
-1. **Scope confirmation:** Detailed release scope is in [`phase-2/ORP-PHASE-2-PLAN.md`](phase-2/ORP-PHASE-2-PLAN.md). Driver UI, customer portal, GPS, live traffic, named connectors, and a second OR domain are scoped out for this release.
-2. **Technology finalization:** FastAPI/PostgreSQL are owner-provided directions; React, Celery/Redis exact version/license, and deployment topology must be finalized for implementation.
-3. **Local benchmarks & sizing:** Controlled comparison of OR-Tools vs. PyVRP vs. VROOM and local OSRM extract RAM/build/latency tests on target hardware are specified but not yet executed.
-4. **Objective policy:** Unresolved. Benchmark candidate policies against operating cost, time, fleet size, and partial service trade-offs; then obtain an owner decision. No served-count-first or lexicographic default is selected. Use configured operating costs where available, otherwise a clearly labelled proxy.
-5. **Coordinate/data UX:** Coordinate-first intake, review of suspicious/missing locations, and no silent correction are in the planning baseline; detailed map-pin workflow is an implementation design item.
-6. **Legal & licensing review:** OSM ODbL assessment, ORP software license, retention/privacy, and redistribution policy remain open before commercial distribution.
+### C. Remaining Decisions and Gates *(Aligned with Phase 2 Baseline in [`planning-reference.md`](planning-reference.md) §7)*
+1. **Scope status (`Stage 1`–`Stage 3`):** Detailed release scope lives in [`planning/product-scope-and-plan.md`](../planning/product-scope-and-plan.md). Owner confirmed **Stage 1 multi-depot, What-if scenario comparison, and Hard + Soft time windows** on 2026-12-18; driver UI, customer portal, GPS, live traffic, media POD, named connectors, and a second OR domain are excluded, and Stage 3 remains open for targeted research.
+2. **Technology status (Approved vs. Open):** `FastAPI`, `PostgreSQL`, `Valkey (BSD-3-Clause)` (approved 2026-12-18 over Redis 7.4+ `RSALv2/SSPLv1` and Redis 8+ tri-license `RSALv2/SSPLv1/AGPLv3`), `React + TypeScript + Vite` (approved 2026-12-18), and architectural support for both shared multi-tenant and per-company hosting (approved 2026-12-18) are settled directions; exact pinned versions/client scheme (`Celery`/`kombu`/`redis-py` integration test), OSRM configuration, local LLM choice, and final deployment hosting selection remain open.
+3. **Local benchmarks & sizing:** Controlled comparison of OR-Tools vs. PyVRP vs. VROOM (accounting for Hard-TW vs. Soft-TW feature parity), Celery/Valkey queue integration/retry tests, and local OSRM extract RAM/build/latency tests on target hardware remain unexecuted.
+4. **Objective, soft-window & Stage 2 event policies:** Objective policy, soft-window default lateness cap/penalty rate, and Stage 2 `ExecutionEvent` transition/role/compensating-event policy remain open before implementation.
+5. **Coordinate/data UX & policies:** Coordinate-first intake, review of suspicious/missing locations, `COMPANY_ADMIN` account recovery, company-configurable retention (no auto-deletion default), and `DST -> NEEDS_REVIEW` are settled defaults; detailed map-pin UX and final legal retention durations remain open before production.
+6. **Legal & licensing review:** Provisional software license is `Proprietary — All Rights Reserved` (owner-approved 2026-12-18 subject to final commercial review); OSM ODbL assessment (`Produced Work` vs. `Derivative Database`) and third-party dependency checks remain required before Phase 3 map/export persistence freeze and prior to commercial distribution.
 
 ---
 

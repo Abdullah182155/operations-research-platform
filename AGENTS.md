@@ -4,68 +4,70 @@ Practical engineering instructions for AI coding agents working on the **Operati
 
 ## 1. Required Startup Reading
 
-Before proposing or implementing changes:
+Before proposing, planning, or implementing changes:
 
 1. Read [`README.md`](README.md) for product vision, staged roadmap, and current status.
-2. Read this file (`AGENTS.md`) for engineering constraints and delivery rules.
-3. Read [`docs/ORP-ENGINEERING-REFERENCE.md`](docs/ORP-ENGINEERING-REFERENCE.md) as the default consolidated project context.
-4. Consult **only the specific retained research report(s)** in `research/` needed for your current task (do not load all 10 research files by default).
+2. Read this file (`AGENTS.md`) for engineering constraints, lifecycle gates, and delivery rules.
+3. Read [`docs/planning-reference.md`](docs/planning-reference.md) for the consolidated Phase 2 scope, architecture, data/API contracts, acceptance plan, and open owner gates.
+4. Read [`docs/research-reference.md`](docs/research-reference.md) when you need the consolidated Phase 1 research context.
+5. Consult **only the specific document(s)** in `planning/` or `research/` needed for your current task (do not load all planning and research files by default).
 
 ## 2. Project Direction & Evidence Honesty
 
-- **Staged Full-Platform Direction:** ORP is intended to be a complete logistics and distribution platform built in ordered engineering stages (Stage 1: shared foundations and Smart Dispatch & Route Optimization → Stage 2: dispatch execution & monitoring → Stage 3: broader logistics integration & OR expansion). Stages represent **build order only**; completing Stage 1 alone does not authorize customer outreach.
+- **Staged Full-Platform Direction:** ORP is a staff-facing logistics and distribution web platform (Arabic/English RTL/LTR) built in ordered stages (Stage 1: shared foundations and Smart Dispatch & Route Optimization → Stage 2: staff-entered dispatch execution & monitoring → Stage 3: broader logistics integration & OR expansion, currently open for targeted research only). Stages represent **build order only**; completing Stage 1 alone does not authorize customer outreach.
 - **Build-Full-Platform-First User Direction:** The owner has explicitly chosen to complete the **full agreed logistics and distribution platform** before contacting logistics companies or conducting customer interviews.
-- **Strict Honesty Rule:** Never claim that market demand, customer fit, willingness to pay, or ROI has been validated, do not invent unresearched modules as approved requirements (mark open areas explicitly), and keep Phase 1 technology choices framed as **research candidates** until formally approved in Phase 2.
+- **Strict Scope & Honesty Rules:**
+  - Never claim that market demand, customer fit, willingness to pay, or ROI has been validated.
+  - Treat [`planning/product-scope-and-plan.md`](planning/product-scope-and-plan.md) as the current release scope boundary: do **not** invent or sneak in excluded capabilities (driver app/UI, GPS, customer portal/notifications, live traffic, media POD, named ERP/TMS connectors, or a second OR domain) unless separately researched and approved.
+  - Keep unbenchmarked/unselected choices (`OR-Tools/PyVRP/VROOM` winner, `OSRM` configuration, `Valkey`/`celery`/`redis-py` exact version pins, `Ollama/llama.cpp`, objective policy, soft-window defaults, Stage 2 `ExecutionEvent` transition/reversal policy, final hosting topology) framed as **candidates / open gates**, not finalized approvals or measured results.
 
-## 3. Project Lifecycle
+## 3. Project Lifecycle & Phase Gates
 
 Follow these phases in order:
 
-1. **Research & Discovery** — Desk research documented in `research/`.
-2. **Planning & Architecture** *(Current Next Phase)* — Define full agreed logistics platform scope across Stages 1–3, completion criteria before outreach, architecture, interfaces, data schemas, and local benchmarks (explicitly flagging open items needing more research).
-3. **Implementation** — Build the platform in planned stages.
-4. **Evaluation & Improvement** — Verify mathematical correctness, solution quality, performance, and commercial readiness.
+1. **Research & Discovery** — Desk research documented in `research/` and consolidated in [`docs/research-reference.md`](docs/research-reference.md).
+2. **Planning & Architecture** *(Baseline Documented — Open Gates & Benchmarks Pending)* — Scope, architecture, contracts, and acceptance plans live in [`planning/`](planning/) and [`docs/planning-reference.md`](docs/planning-reference.md). **Do NOT begin Phase 3 application implementation** until the owner resolves the open gates in `planning/product-scope-and-plan.md` §10 and authorizes Phase 3 (or explicitly authorizes isolated Phase 2 benchmark prototypes).
+3. **Implementation** — Build the approved platform in stages (Stage 1 → Stage 2 → Stage 3).
+4. **Evaluation & Improvement** — Execute mathematical verifier mutation checks, solver/matrix benchmarks, security/tenant tests, E2E acceptance, and post-completion commercial readiness.
 
 Do not skip phases or introduce major architectural decisions without documenting their rationale.
 
 ## 4. Architecture & Code Quality Rules
 
 - Inspect relevant existing files and structure before editing.
-- Prefer a clean **modular monolith** with explicit component boundaries (`ProblemDefinition` → `MatrixProvider` → `SolverAdapter` → `SolutionVerifier` → `ExplanationBuilder`); avoid premature microservices or unnecessary infrastructure.
-- Keep modules loosely coupled and avoid unnecessary third-party dependencies.
-- Prioritize free and open-source tools; do not introduce paid APIs or services as required dependencies.
-- Keep all core business logic and optimization pipelines **100% independent of external AI providers**.
-- Handle errors explicitly, normalize/validate all inputs before optimization, and avoid silent fallbacks.
-- Keep documentation synchronized whenever behavior, interfaces, or architecture change.
+- Keep a clean **modular monolith** (`ProblemDefinition` → `MatrixProvider` → `SolverAdapter` → `SolutionVerifier` → `ExplanationBuilder`); avoid premature microservices.
+- Respect the Phase 2 stack baseline: **FastAPI** + **PostgreSQL** (authoritative truth for business data, immutable run snapshots, jobs, approvals, and events) + **Celery + Valkey (`BSD-3-Clause`)** (transient queue transport using `redis-py`/`redis://` unless `valkey://` is explicitly verified for pinned versions; idempotent retries, one heavy worker initially). Keep solver, matrix, export, and optional LLM libraries behind clean adapter interfaces.
+- **Strict Multi-Tenant Isolation:** Every business record is company-scoped (`COMPANY_ADMIN` / `DISPATCHER`); always derive company membership from authenticated server identity—never trust a client-supplied `company_id` alone.
+- **Canonical Units & Provenance:** Normalize weight to `kg`, volume to `m³`, distance to `metres`, duration to integer `seconds`, and times to UTC + company IANA timezone. Never silently overwrite, merge, delete, or geocode data; preserve original values, accepted values, actor, and timestamp.
+- **Separate State Dimensions:** Never flatten job processing, solver outcome, verification state, and approval state into a single boolean; never convert malformed-data errors into solver infeasibility statuses.
+- Keep core business logic and optimization pipelines **100% independent of external AI providers**, prioritize free and open-source tools, and avoid paid external APIs as required dependencies.
+- Keep documentation synchronized whenever behavior, scope, interfaces, or architecture change.
 
-## 5. Mathematical Optimization & AI Reliability Rules
+## 5. Mathematical Optimization, AI & Reliability Rules
 
-- **Solvers Calculate; AI Assists Only:** Mathematical models and optimization solvers compute solutions. AI may assist natural-language problem formulation into pre-engineered, schema-validated templates, and must never act as the mathematical correctness authority or execute unverified generated solver code.
-- **Independent Verification:** Validate inputs pre-solve and verify returned routes, capacities, time windows, partition completeness, and objective values independently outside the solver (`SolutionVerifier`).
-- **Explicit Infeasibility & Partial Solutions:** Handle conflicting constraints, timeouts, and unassigned orders transparently with clear status codes and diagnostic explanations.
-- **Traceability:** Preserve clear traceability between user requirements/constraints, solver inputs, and verified solutions.
-- **Human Approval Gate:** Require explicit human review and approval before critical operational actions (such as committing/dispatching routes).
+- **Solvers Calculate; AI Assists Only:** Mathematical models and optimization solvers compute solutions. Optional AI is restricted to non-executable drafts (column mapping, schema-guided constraint extraction with `source_quote` and explicit `ambiguities`, and grounded post-solve narration). AI must never write/execute solver code, alter results, invent KPIs, or determine correctness.
+- **Independent Verification Gate:** Run deterministic pre-solve validation and verify returned routes, partition completeness (`assigned ∪ unassigned = selected`, zero duplicates, zero silent drops), fixed depots, compatibility, active capacities, time-window semantics (`HARD`/`SOFT`), shift/max-duration bounds, and recomputed objective values outside the solver (`SolutionVerifier`). Failed verification blocks display, approval, and export.
+- **Explicit Infeasibility, Partiality & Local Diagnostics:** Surface `OPTIMAL`, `FEASIBLE`, `PARTIAL`, `INFEASIBLE`, `TIMEOUT_WITH_CANDIDATE`, `TIMEOUT_NO_CANDIDATE`, and `INVALID` transparently. Label counterfactual insertion checks as local to returned routes, never global proof.
+- **Human Approval & Exact-Version Export:** Require explicit human resolution of unassigned orders and approval of an exact verified `PlanVersion` before PDF/XLSX export, dispatch handoff, or exception replanning. Any edit supersedes prior approval.
+- **Privacy in Telemetry:** Avoid logging raw customer names, addresses, uploaded rows, or full prompts in OpenTelemetry traces by default.
 
-## 6. Topic-to-Research Map
+## 6. Topic-to-Document Map
 
-Consult the relevant file(s) in `research/` when deeper detail is needed:
+Consult the specific file(s) needed for your task:
 
-- **OR fundamentals, LP/IP/MILP, and routing math (VRP/CVRP/VRPTW):**
-  - [`research/operations-research-fundamentals.md`](research/operations-research-fundamentals.md)
-  - [`research/logistics-optimization-problems.md`](research/logistics-optimization-problems.md)
-- **Solver selection, metaheuristics, and open-source licensing:**
-  - [`research/optimization-algorithms-solvers.md`](research/optimization-algorithms-solvers.md)
-- **Data ingestion, road distance/time matrices, geocoding, and system feasibility:**
-  - [`research/technical-feasibility.md`](research/technical-feasibility.md)
-- **AI-assisted problem formulation, schema constraints, and traceability:**
-  - [`research/ai-assisted-modeling.md`](research/ai-assisted-modeling.md)
-- **Verification architecture, status interpretation, diagnostics, and auditability:**
-  - [`research/verification-reliability.md`](research/verification-reliability.md)
-- **Product, operational challenges, customers, competitors, and alternatives:**
-  - [`research/problem-market-research.md`](research/problem-market-research.md)
-  - [`research/customer-research.md`](research/customer-research.md)
-  - [`research/competitor-analysis.md`](research/competitor-analysis.md)
-  - [`research/existing-solutions.md`](research/existing-solutions.md)
+- **Phase 2 Planning Baseline (`planning/`):**
+  - Scope, stages, exclusions, roles/screens, open owner gates → [`planning/product-scope-and-plan.md`](planning/product-scope-and-plan.md)
+  - Logical components, Mermaid flows, worker topology, state/security boundaries → [`planning/architecture.md`](planning/architecture.md)
+  - Entities, canonical units, envelopes, status enums, `/api/v1` endpoints, invariants → [`planning/data-and-api-contracts.md`](planning/data-and-api-contracts.md)
+  - Solver/OSRM benchmark protocol, verifier mutation suite, acceptance tests → [`planning/benchmark-and-acceptance.md`](planning/benchmark-and-acceptance.md)
+- **Phase 1 Technical Research (`research/`):**
+  - OR fundamentals, LP/IP/MILP, and routing math (VRP/CVRP/VRPTW) → [`research/operations-research-fundamentals.md`](research/operations-research-fundamentals.md), [`research/logistics-optimization-problems.md`](research/logistics-optimization-problems.md)
+  - Solver selection, metaheuristics, and open-source licensing → [`research/optimization-algorithms-solvers.md`](research/optimization-algorithms-solvers.md)
+  - Data ingestion, road matrices, geocoding, and workstation feasibility → [`research/technical-feasibility.md`](research/technical-feasibility.md)
+  - AI-assisted problem formulation, schema constraints, and traceability → [`research/ai-assisted-modeling.md`](research/ai-assisted-modeling.md)
+  - Verification architecture, status interpretation, diagnostics, and auditability → [`research/verification-reliability.md`](research/verification-reliability.md)
+- **Phase 1 Product & Market Research (`research/`):**
+  - Operational challenges, target segments, competitors, and market alternatives → [`research/problem-market-research.md`](research/problem-market-research.md), [`research/customer-research.md`](research/customer-research.md), [`research/competitor-analysis.md`](research/competitor-analysis.md), [`research/existing-solutions.md`](research/existing-solutions.md)
 
 ## 7. Review & Delivery Checklist
 
