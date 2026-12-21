@@ -1,0 +1,28 @@
+{
+  "broker": "redis://127.0.0.1:<allocated>/0",
+  "concurrency": 1,
+  "tests": {
+    "scheme_redis": "CONNECTED",
+    "scheme_valkey": "KeyError: 'No such transport: valkey'",
+    "normal": {
+      "state": "1:DONE:1",
+      "elapsed_s": 0.8345927139999958
+    },
+    "duplicate": "2:DONE:1",
+    "worker_child_crash_redelivery": {
+      "state": "2:DONE:1",
+      "elapsed_s": 0.2810879810000415
+    },
+    "crash_after_commit_redelivery": "2:DONE:1",
+    "worker_restart": "1:DONE:1",
+    "broker_restart_reconnect": "1:DONE:1"
+  },
+  "postgres": "PostgreSQL 17.12 on x86_64-conda-linux-gnu, compiled by x86_64-conda-linux-gnu-cc (conda-forge gcc 15.3.0-7) 15.3.0, 64-bit",
+  "valkey": "Valkey server v=9.2.2 sha=7d3dc77b:0 malloc=jemalloc-5.3.0 bits=64 build=8b56b6cac38bd5b1",
+  "versions": {
+    "celery": "5.7.0",
+    "kombu": "5.7.0",
+    "redis": "8.2.1"
+  },
+  "passed": true
+}

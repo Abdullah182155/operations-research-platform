@@ -1,0 +1,303 @@
+{
+  "commit": "8e1f05e",
+  "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.35",
+  "python": "3.12.16",
+  "road_file_sha256": "10d7bc10f03aab920f76776d8a0a939f03bc76d89c2d03f6844188b37276c0df",
+  "road_file_bytes": 1352524,
+  "seed_base": 20261221,
+  "budget_s": 2.0,
+  "run_directory": "/home/ahmed/.local/share/orp-phase2/solver-runs/run-hdg3bj25",
+  "system_ram_used_start_kib": 520028,
+  "snapshots": {
+    "baseline-S10-distance": {
+      "snapshot_sha256": "abd74fb34db0377e8a538a2eacd364a3d03e1038c62fc54c356104e6e3fe778c",
+      "matrix_sha256": "28f384c22da7cc3007b21012f59866540e77981ac050b52322ff6ec1d3f098af",
+      "snapshot_bytes": 1189,
+      "uncompressed_bytes": 3100,
+      "prepare_ms": 0.8875770000145167
+    },
+    "multi_depot-S10-distance": {
+      "snapshot_sha256": "9b86f958c71930059c30b33c4cc30769a28e75e7aed39db1eeb01dad50687e1e",
+      "matrix_sha256": "ee934705d6bb0e8ea71e3b3604a6879d7ac887f76f903f530829ac6035fca9b9",
+      "snapshot_bytes": 1240,
+      "uncompressed_bytes": 3318,
+      "prepare_ms": 0.8334690000140199
+    },
+    "compatibility-S10-distance": {
+      "snapshot_sha256": "75d1636d14b08062e9c88261978a9b9030f3bdab12e4266329804092172b91a3",
+      "matrix_sha256": "ee934705d6bb0e8ea71e3b3604a6879d7ac887f76f903f530829ac6035fca9b9",
+      "snapshot_bytes": 1265,
+      "uncompressed_bytes": 3315,
+      "prepare_ms": 0.8003990000133854
+    },
+    "full-S10-distance": {
+      "snapshot_sha256": "2012cee4bef29361df2002ad5ad59306a1a726989987658d420abcf56cd30ac7",
+      "matrix_sha256": "ee934705d6bb0e8ea71e3b3604a6879d7ac887f76f903f530829ac6035fca9b9",
+      "snapshot_bytes": 1272,
+      "uncompressed_bytes": 3314,
+      "prepare_ms": 0.6196559999978035
+    },
+    "full-S10-time": {
+      "snapshot_sha256": "53819cdc5cfba1ad144afddd91c3f92524fe9479d89fae9879f47d55d65482d9",
+      "matrix_sha256": "ee934705d6bb0e8ea71e3b3604a6879d7ac887f76f903f530829ac6035fca9b9",
+      "snapshot_bytes": 1268,
+      "uncompressed_bytes": 3309,
+      "prepare_ms": 6.185777999974107
+    },
+    "full-S10-operating": {
+      "snapshot_sha256": "597c1b29e1c7dd4d972a40327274542f777911e88dc51f4bdfda802541b1902a",
+      "matrix_sha256": "ee934705d6bb0e8ea71e3b3604a6879d7ac887f76f903f530829ac6035fca9b9",
+      "snapshot_bytes": 1281,
+      "uncompressed_bytes": 3315,
+      "prepare_ms": 0.6667030000073737
+    },
+    "baseline-S50-distance": {
+      "snapshot_sha256": "c05f5ad15a4700ead04e11330463f7c3a6c95bb4fedd31b6f24ad1584a089f6a",
+      "matrix_sha256": "7e740d40b9f20d0f943a4d1b948a3f0e9a5c69f55bf1bcf69df7ae38e18546ec",
+      "snapshot_bytes": 13741,
+      "uncompressed_bytes": 34001,
+      "prepare_ms": 2.7052890000049956
+    },
+    "multi_depot-S50-distance": {
+      "snapshot_sha256": "73e16608157fc1043608b1128db1486917cfa4221d53eabf812b14430ed46075",
+      "matrix_sha256": "54ce06efec7ffb2cda9a26e618696b114c4c9b8e9656e212ec6433136b011824",
+      "snapshot_bytes": 13974,
+      "uncompressed_bytes": 35002,
+      "prepare_ms": 2.850627000015038
+    },
+    "compatibility-S50-distance": {
+      "snapshot_sha256": "b7630f4990fde247cab3ab1fabaab8fcea7b74d220f3e0abed58eb310c66512a",
+      "matrix_sha256": "54ce06efec7ffb2cda9a26e618696b114c4c9b8e9656e212ec6433136b011824",
+      "snapshot_bytes": 14124,
+      "uncompressed_bytes": 35181,
+      "prepare_ms": 4.788447999999335
+    },
+    "full-S50-distance": {
+      "snapshot_sha256": "8b7aada068c06cea669446a8a713a5976b212a3de42071fd9bf450221f0c9ff0",
+      "matrix_sha256": "54ce06efec7ffb2cda9a26e618696b114c4c9b8e9656e212ec6433136b011824",
+      "snapshot_bytes": 14144,
+      "uncompressed_bytes": 35206,
+      "prepare_ms": 2.798216000002185
+    },
+    "full-S50-time": {
+      "snapshot_sha256": "5eabe1dce73caac8d482d733e9aadd6a49b9af812a26599276269a7ff449f286",
+      "matrix_sha256": "54ce06efec7ffb2cda9a26e618696b114c4c9b8e9656e212ec6433136b011824",
+      "snapshot_bytes": 14140,
+      "uncompressed_bytes": 35201,
+      "prepare_ms": 3.957990999992944
+    },
+    "full-S50-operating": {
+      "snapshot_sha256": "0fa2283211133ac5b739c639e5694ea243071f7b9cfa6411b3a910b2c115264e",
+      "matrix_sha256": "54ce06efec7ffb2cda9a26e618696b114c4c9b8e9656e212ec6433136b011824",
+      "snapshot_bytes": 14154,
+      "uncompressed_bytes": 35207,
+      "prepare_ms": 3.411667999984047
+    },
+    "baseline-S100-distance": {
+      "snapshot_sha256": "af21eae9be64005f8fa04c16a5bba6cd13316386c95961efec1dacd52ed2e90b",
+      "matrix_sha256": "9997434b6ae0434a1b4032cc01fdbad4a545065bcc2c61936a906f94803f71dc",
+      "snapshot_bytes": 48411,
+      "uncompressed_bytes": 117207,
+      "prepare_ms": 9.0193390000195
+    },
+    "multi_depot-S100-distance": {
+      "snapshot_sha256": "4b3bc5d996af8f85273834419b99cef15194a91ae60b18a09e972c870e831af3",
+      "matrix_sha256": "46e58876e21a7c1fbb2b4a284253b68fae617c66968a450c22c2541f706049e8",
+      "snapshot_bytes": 48849,
+      "uncompressed_bytes": 119198,
+      "prepare_ms": 8.592300000003661
+    },
+    "compatibility-S100-distance": {
+      "snapshot_sha256": "2f53bdd9fd71682173cf3542896e5dfeb2c19dd8b92cdd84bffdc1d800b874ca",
+      "matrix_sha256": "46e58876e21a7c1fbb2b4a284253b68fae617c66968a450c22c2541f706049e8",
+      "snapshot_bytes": 49148,
+      "uncompressed_bytes": 120221,
+      "prepare_ms": 12.849340000002485
+    },
+    "full-S100-distance": {
+      "snapshot_sha256": "d6035d96734fed645981f98f01cec95ac40b0d2c8ae78eebdb7c0943cc71e485",
+      "matrix_sha256": "46e58876e21a7c1fbb2b4a284253b68fae617c66968a450c22c2541f706049e8",
+      "snapshot_bytes": 49218,
+      "uncompressed_bytes": 120282,
+      "prepare_ms": 8.43815499999323
+    },
+    "full-S100-time": {
+      "snapshot_sha256": "d767a2dc72f3f0d17d91718faa24cbd7ea0009b87ad1b2c841235c1e95ad32d6",
+      "matrix_sha256": "46e58876e21a7c1fbb2b4a284253b68fae617c66968a450c22c2541f706049e8",
+      "snapshot_bytes": 49212,
+      "uncompressed_bytes": 120277,
+      "prepare_ms": 11.359381000005442
+    },
+    "full-S100-operating": {
+      "snapshot_sha256": "2af92146e4c6e6ef3d8ca634ae90b843c307b2738eed71eed62cc826d4f49209",
+      "matrix_sha256": "46e58876e21a7c1fbb2b4a284253b68fae617c66968a450c22c2541f706049e8",
+      "snapshot_bytes": 49226,
+      "uncompressed_bytes": 120283,
+      "prepare_ms": 10.183635000004188
+    },
+    "baseline-S250-distance": {
+      "snapshot_sha256": "69b83644cfe110fad2d0e40a73a423b74f51d7966a36193c46d22c03e29b342c",
+      "matrix_sha256": "0a56e3d0b3e526f5f6ea9c4478d8d08688a0f835279cca441d3aaff06a4f5060",
+      "snapshot_bytes": 285397,
+      "uncompressed_bytes": 663652,
+      "prepare_ms": 45.86460299998407
+    },
+    "multi_depot-S250-distance": {
+      "snapshot_sha256": "13710401a37b759fd465e7e00af1e78652784b3cb83b40a7a5c52c90d83d9100",
+      "matrix_sha256": "ce477e0bd4b8e37142f12cdf81e9cef24d610068b1bcda0491bf9583edaaad2e",
+      "snapshot_bytes": 286489,
+      "uncompressed_bytes": 668623,
+      "prepare_ms": 52.64233799999829
+    },
+    "compatibility-S250-distance": {
+      "snapshot_sha256": "947053095a429e571d3ae584d6e8b8e59eba02ff8e41045acff53c64c93cb3f6",
+      "matrix_sha256": "ce477e0bd4b8e37142f12cdf81e9cef24d610068b1bcda0491bf9583edaaad2e",
+      "snapshot_bytes": 287255,
+      "uncompressed_bytes": 678666,
+      "prepare_ms": 73.37205200002472
+    },
+    "full-S250-distance": {
+      "snapshot_sha256": "3b6b94b6d8b43f2cedbb050816d74b718ebffdc54f3e03b066c9ea500c03dbd7",
+      "matrix_sha256": "ce477e0bd4b8e37142f12cdf81e9cef24d610068b1bcda0491bf9583edaaad2e",
+      "snapshot_bytes": 287335,
+      "uncompressed_bytes": 678845,
+      "prepare_ms": 46.50759899999457
+    },
+    "full-S250-time": {
+      "snapshot_sha256": "bc804665e2abf5c090b4134486a91d85dcef25774768a13a291b9a3bbe856fa3",
+      "matrix_sha256": "ce477e0bd4b8e37142f12cdf81e9cef24d610068b1bcda0491bf9583edaaad2e",
+      "snapshot_bytes": 287323,
+      "uncompressed_bytes": 678840,
+      "prepare_ms": 55.502047000004495
+    },
+    "full-S250-operating": {
+      "snapshot_sha256": "4eea09d472a9b40e3d0cb7588b2bcc3d4242566d4ae560f37a4b0b5a682f4742",
+      "matrix_sha256": "ce477e0bd4b8e37142f12cdf81e9cef24d610068b1bcda0491bf9583edaaad2e",
+      "snapshot_bytes": 287338,
+      "uncompressed_bytes": 678846,
+      "prepare_ms": 62.74681999997256
+    },
+    "baseline-S500-distance": {
+      "snapshot_sha256": "2b844f34cd32dd603334e9f84a2075d523da389724605eefb207253aeaaffed7",
+      "matrix_sha256": "5102df3cae852340775a3e270fd65c45cd65ab10faf33a981aff5fc622cc8f6c",
+      "snapshot_bytes": 1122590,
+      "uncompressed_bytes": 2580829,
+      "prepare_ms": 192.0107180000059
+    },
+    "multi_depot-S500-distance": {
+      "snapshot_sha256": "3d8769b69610d1c5dbf231069c9d3afabedbc1883b70014c64ce008082e33e7a",
+      "matrix_sha256": "07bf4ced45e2dc0ab05da862ea23fb5d9f3dbddb69ec0603a9f92739397b824e",
+      "snapshot_bytes": 1125070,
+      "uncompressed_bytes": 2590686,
+      "prepare_ms": 187.37485899998774
+    },
+    "compatibility-S500-distance": {
+      "snapshot_sha256": "66c1a383118dc2530756415272bd8f4fff6e38aa3323a45faebfabb71e4c93b8",
+      "matrix_sha256": "07bf4ced45e2dc0ab05da862ea23fb5d9f3dbddb69ec0603a9f92739397b824e",
+      "snapshot_bytes": 1126723,
+      "uncompressed_bytes": 2635761,
+      "prepare_ms": 183.00982799996746
+    },
+    "full-S500-distance": {
+      "snapshot_sha256": "c6f41be63a2c26a7a59f1cd22639cac38860615a85ad75ea15ee1fb91aa2124a",
+      "matrix_sha256": "07bf4ced45e2dc0ab05da862ea23fb5d9f3dbddb69ec0603a9f92739397b824e",
+      "snapshot_bytes": 1126850,
+      "uncompressed_bytes": 2636136,
+      "prepare_ms": 184.5065370000043
+    },
+    "full-S500-time": {
+      "snapshot_sha256": "13d1750f614965c8f137096bc43f5a925be40d1e5ae6d00698caedb4299d8ff8",
+      "matrix_sha256": "07bf4ced45e2dc0ab05da862ea23fb5d9f3dbddb69ec0603a9f92739397b824e",
+      "snapshot_bytes": 1126848,
+      "uncompressed_bytes": 2636131,
+      "prepare_ms": 182.0222150000177
+    },
+    "full-S500-operating": {
+      "snapshot_sha256": "a61cec5e4f42909c31206773abbd246020dd84ad063ab24f8918e72fb1043765",
+      "matrix_sha256": "07bf4ced45e2dc0ab05da862ea23fb5d9f3dbddb69ec0603a9f92739397b824e",
+      "snapshot_bytes": 1126861,
+      "uncompressed_bytes": 2636137,
+      "prepare_ms": 228.25328699997272
+    },
+    "weight-S10-distance": {
+      "snapshot_sha256": "7ad0d681ca07a19c5e424a40e72092f8c264be27568ab6f02121599c0b197287",
+      "matrix_sha256": "28f384c22da7cc3007b21012f59866540e77981ac050b52322ff6ec1d3f098af",
+      "snapshot_bytes": 1186,
+      "uncompressed_bytes": 3096,
+      "prepare_ms": 4.4031389999759085
+    },
+    "volume-S10-distance": {
+      "snapshot_sha256": "41b89b32879f22c9004ddc1900b4a59b61ede0191ab122011a4613df1bbe35f2",
+      "matrix_sha256": "28f384c22da7cc3007b21012f59866540e77981ac050b52322ff6ec1d3f098af",
+      "snapshot_bytes": 1185,
+      "uncompressed_bytes": 3096,
+      "prepare_ms": 6.043079999983547
+    },
+    "oversized-S10-distance": {
+      "snapshot_sha256": "d254f3a513f1e41fc96befbfcd67cf6a55ca84f6683c2e152436a832e3b59da4",
+      "matrix_sha256": "28f384c22da7cc3007b21012f59866540e77981ac050b52322ff6ec1d3f098af",
+      "snapshot_bytes": 1191,
+      "uncompressed_bytes": 3108,
+      "prepare_ms": 0.9544859999550681
+    },
+    "aggregate_deficit-S10-distance": {
+      "snapshot_sha256": "314cd0b8e646b59c51490213302e462b99c3fa595dd2c7b3ce45729f7ce2af60",
+      "matrix_sha256": "28f384c22da7cc3007b21012f59866540e77981ac050b52322ff6ec1d3f098af",
+      "snapshot_bytes": 1198,
+      "uncompressed_bytes": 3107,
+      "prepare_ms": 1.0455540000293695
+    },
+    "tight_windows-S10-distance": {
+      "snapshot_sha256": "286833a3e5163c9eedb158ecd0ca1f4f63b450d1ea26d539d6c467e5c81fe645",
+      "matrix_sha256": "28f384c22da7cc3007b21012f59866540e77981ac050b52322ff6ec1d3f098af",
+      "snapshot_bytes": 1196,
+      "uncompressed_bytes": 3088,
+      "prepare_ms": 0.7403090000366319
+    },
+    "colocated-S10-distance": {
+      "snapshot_sha256": "3ce91b9748535b44956b5b3e1ba0c0d57fd7dbfec77c9e168ffeec5178f7af0e",
+      "matrix_sha256": "71f2c40464d924d9031b95bcd94b426dbb905a0d825adfcbbb4c6f7c6a81632d",
+      "snapshot_bytes": 1043,
+      "uncompressed_bytes": 3067,
+      "prepare_ms": 5.762706999973943
+    },
+    "mandatory_infeasible-S10-distance": {
+      "snapshot_sha256": "af8403e3207209ddfca86bdbd7ded8ed2ca3f13ee1c48fddd69cc5da718d2067",
+      "matrix_sha256": "28f384c22da7cc3007b21012f59866540e77981ac050b52322ff6ec1d3f098af",
+      "snapshot_bytes": 1220,
+      "uncompressed_bytes": 3118,
+      "prepare_ms": 6.181474000015896
+    },
+    "invalid_matrix-S10-distance": {
+      "snapshot_sha256": "855859f6107c089931bae0a8c7f136ecc9ddb0ba97dc0e442e3cbe9594a43e15",
+      "matrix_sha256": "f6d0c3ec9bab453c5a2538453442fe7a9bd2ff5c452bf8fce7610d36b5cf61fa",
+      "snapshot_bytes": 1201,
+      "uncompressed_bytes": 3107,
+      "prepare_ms": 0.5584080000176073
+    },
+    "invalid_window-S10-distance": {
+      "snapshot_sha256": "279c47a38b57863ee4feca99be6b3d3f4b1a74905a2ee23239d34d88301e43b9",
+      "matrix_sha256": "28f384c22da7cc3007b21012f59866540e77981ac050b52322ff6ec1d3f098af",
+      "snapshot_bytes": 1208,
+      "uncompressed_bytes": 3104,
+      "prepare_ms": 0.5379440000297109
+    },
+    "time_limit_short-S500-distance": {
+      "snapshot_sha256": "831ba818d19135c05fd7cbac3e5a5d69d0506448400f9b3c730cd3d7a762b16e",
+      "matrix_sha256": "5102df3cae852340775a3e270fd65c45cd65ab10faf33a981aff5fc622cc8f6c",
+      "snapshot_bytes": 1122609,
+      "uncompressed_bytes": 2580837,
+      "prepare_ms": 168.91625499999918
+    },
+    "time_limit_candidate-S10-distance": {
+      "snapshot_sha256": "98d64921b8830ecaab219c46e501293547a048980c00363f025e864bb765294f",
+      "matrix_sha256": "28f384c22da7cc3007b21012f59866540e77981ac050b52322ff6ec1d3f098af",
+      "snapshot_bytes": 1206,
+      "uncompressed_bytes": 3112,
+      "prepare_ms": 3.975991000004342
+    }
+  },
+  "system_ram_used_end_kib": 539032,
+  "jobs": 159,
+  "result_sha256": "bcaf722e17464d86e5c2c5fd2fafa20c7ad4dd91ed98bd6e5b23ecb4aa6bf221"
+}
