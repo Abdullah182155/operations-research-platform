@@ -2,13 +2,13 @@
 
 ## Run record
 
-Base commit `8e1f05e` with the benchmark working-tree changes. Platform `Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.35`, Python 3.12.16. Budget 2.0 s per solve, two repetitions for main cases, one for edge cases. The short time-limit probes use 1 ms and 50 ms. See the environment record for CPU, RAM and versions.
+Benchmark source commit `e947ce5da5e909d5784c240a3acd0b45c329bd01`, run from a clean checkout. Platform `Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.35`, Python 3.12.16. Budget 2.0 s per solve, two repetitions for main cases, one for edge cases. The short time-limit probes use 1 ms and 50 ms. See the environment record for CPU, RAM and versions.
 
 Road source SHA-256 `10d7bc10f03aab920f76776d8a0a939f03bc76d89c2d03f6844188b37276c0df`. The source is the Task 2 Egypt OSRM table. The deterministic synthetic orders use connected grid coordinates, with repeated locations when the 500-stop case exceeds the connected source points. Distances and travel times are rounded half-up to integer metres and seconds. Snapshot and matrix hashes, sizes and preparation times are in [the manifest](solver-results.manifest.json).
 
 Raw candidates, native statuses, verification results and stage measurements are in [solver-results.jsonl](solver-results.jsonl). [solver-summary.csv](solver-summary.csv) contains medians and ranges for quality, costs, timing, CPU and memory. The source table and compressed snapshots remain in the local WSL run directory.
 
-Run outcomes: FEASIBLE 94, INFEASIBLE_PROVEN 1, INVALID_INPUT 6, NO_FEASIBLE_CANDIDATE 1, PARTIAL 35, TIMEOUT_NO_CANDIDATE 1, UNSUPPORTED 20, VERIFIER_FAILED 1. 130 candidates were checked; 0 had an objective difference. A rejected candidate is never counted as verified.
+Run outcomes: FEASIBLE 94, INFEASIBLE_PROVEN 1, INVALID_INPUT 6, NO_FEASIBLE_CANDIDATE 1, PARTIAL 36, TIMEOUT_NO_CANDIDATE 1, UNSUPPORTED 22, VERIFIER_FAILED 1. 131 candidates were checked; 0 had an objective difference. A rejected candidate is never counted as verified.
 
 ## Comparison
 
@@ -18,86 +18,86 @@ Values are medians with min–max when different. Objective values use the synth
 
 | Family | Stops | Policy | Solver | Status | Served | Vehicles | Objective | Late s | Solve ms | Peak MiB |
 | --- | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| baseline | 10 | distance | ortools | FEASIBLE | 10 | 1 | 79,630 | 0 | 2,001 (2,001–2,001) | 52.0 (52.0–52.0) |
-| baseline | 10 | distance | pyvrp | FEASIBLE | 10 | 1 | 79,630 | 0 | 2,001 (2,001–2,002) | 40.9 |
-| baseline | 10 | distance | vroom | FEASIBLE | 10 | 1 | 79,630 | 0 | 6 (6–7) | 74.0 (74.0–74.0) |
-| baseline | 50 | distance | ortools | FEASIBLE | 50 | 3 | 192,890 | 0 | 2,000 (2,000–2,000) | 55.0 (55.0–55.0) |
-| baseline | 50 | distance | pyvrp | FEASIBLE | 50 | 3 | 189,440 | 0 | 2,005 (2,005–2,005) | 41.4 (41.4–41.5) |
-| baseline | 50 | distance | vroom | FEASIBLE | 50 | 3 | 191,122 | 0 | 197 (182–213) | 75.3 (75.2–75.4) |
-| baseline | 100 | distance | ortools | FEASIBLE | 100 | 6 | 337,916 | 0 | 2,003 (2,000–2,006) | 59.1 (59.0–59.1) |
-| baseline | 100 | distance | pyvrp | FEASIBLE | 100 | 5 | 303,233 | 0 | 2,013 (2,013–2,013) | 44.4 |
-| baseline | 100 | distance | vroom | FEASIBLE | 100 | 6 | 312,440 | 0 | 965 (914–1,016) | 76.9 (76.8–77.0) |
-| baseline | 250 | distance | ortools | FEASIBLE | 250 | 14 | 664,959 (663,364–666,554) | 0 | 2,001 (2,001–2,002) | 72.1 (72.0–72.1) |
-| baseline | 250 | distance | pyvrp | FEASIBLE | 250 | 14 | 577,349 | 0 | 2,044 (2,044–2,044) | 58.4 (58.2–58.5) |
-| baseline | 250 | distance | vroom | FEASIBLE | 250 | 13 | 612,098 (609,554–614,641) | 0 | 2,056 (2,054–2,058) | 86.2 (86.0–86.5) |
-| baseline | 500 | distance | ortools | FEASIBLE | 500 | 28 | 1,209,646 (1,209,465–1,209,826) | 0 | 2,003 (2,002–2,003) | 102.6 (102.4–102.9) |
-| baseline | 500 | distance | pyvrp | FEASIBLE | 500 | 27 | 1,039,558 | 0 | 2,141 (2,136–2,147) | 98.1 (97.9–98.2) |
-| baseline | 500 | distance | vroom | FEASIBLE | 500 | 26 | 1,113,440 (1,109,238–1,117,643) | 0 | 2,058 (2,056–2,060) | 114.1 (114.0–114.2) |
+| baseline | 10 | distance | ortools | FEASIBLE | 10 | 1 | 79,630 | 0 | 2,000 (1,999–2,000) | 52.4 (52.3–52.6) |
+| baseline | 10 | distance | pyvrp | FEASIBLE | 10 | 1 | 79,630 | 0 | 2,001 (2,001–2,001) | 41.1 |
+| baseline | 10 | distance | vroom | FEASIBLE | 10 | 1 | 79,630 | 0 | 7 (6–8) | 74.1 (74.0–74.2) |
+| baseline | 50 | distance | ortools | FEASIBLE | 50 | 3 | 196,631 | 0 | 2,000 (2,000–2,000) | 55.2 (55.1–55.3) |
+| baseline | 50 | distance | pyvrp | FEASIBLE | 50 | 3 | 189,440 | 0 | 2,008 (2,004–2,011) | 41.6 (41.6–41.7) |
+| baseline | 50 | distance | vroom | FEASIBLE | 50 | 3 | 191,122 | 0 | 216 (213–218) | 75.1 (75.0–75.2) |
+| baseline | 100 | distance | ortools | FEASIBLE | 100 | 6 | 341,902 (340,196–343,609) | 0 | 2,002 (2,001–2,002) | 59.3 |
+| baseline | 100 | distance | pyvrp | FEASIBLE | 100 | 5 | 303,233 | 0 | 2,014 (2,013–2,016) | 44.3 (44.2–44.4) |
+| baseline | 100 | distance | vroom | FEASIBLE | 100 | 6 | 312,440 | 0 | 978 (971–986) | 77.1 (77.0–77.2) |
+| baseline | 250 | distance | ortools | FEASIBLE | 250 | 14 | 666,088 | 0 | 2,001 (2,001–2,001) | 72.3 (72.3–72.3) |
+| baseline | 250 | distance | pyvrp | FEASIBLE | 250 | 14 | 577,349 | 0 | 2,046 (2,045–2,047) | 58.7 (58.7–58.7) |
+| baseline | 250 | distance | vroom | FEASIBLE | 250 | 13 | 613,226 (612,835–613,617) | 0 | 2,043 (2,041–2,045) | 86.0 (85.9–86.1) |
+| baseline | 500 | distance | ortools | FEASIBLE | 500 | 28 | 1,209,966 (1,209,826–1,210,105) | 0 | 2,002 (2,002–2,002) | 102.8 (102.7–102.9) |
+| baseline | 500 | distance | pyvrp | FEASIBLE | 500 | 27 | 1,039,558 | 0 | 2,137 (2,135–2,140) | 98.5 (98.5–98.5) |
+| baseline | 500 | distance | vroom | FEASIBLE | 500 | 26 | 1,109,238 | 0 | 2,059 (2,056–2,062) | 114.4 (114.3–114.4) |
 
 ### Fixed-depot and compatibility subsets
 
 | Family | Stops | Policy | Solver | Status | Served | Vehicles | Objective | Late s | Solve ms | Peak MiB |
 | --- | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| compatibility | 10 | distance | ortools | PARTIAL | 6 | 2 | 297,216 | 0 | 2,001 (2,000–2,001) | 52.5 (52.4–52.6) |
+| compatibility | 10 | distance | ortools | PARTIAL | 6 | 2 | 297,216 | 0 | 2,000 (2,000–2,000) | 52.7 (52.6–52.7) |
 | compatibility | 10 | distance | pyvrp | UNSUPPORTED | — | — | — | — | — | — |
-| compatibility | 10 | distance | vroom | PARTIAL | 6 | 2 | 297,216 | 0 | 2 (2–3) | 74.2 (74.1–74.3) |
-| compatibility | 50 | distance | ortools | PARTIAL | 49 | 4 | 359,046 | 0 | 2,000 (2,000–2,000) | 55.1 (55.0–55.1) |
+| compatibility | 10 | distance | vroom | PARTIAL | 6 | 2 | 297,216 | 0 | 3 (3–3) | 74.2 (74.1–74.3) |
+| compatibility | 50 | distance | ortools | PARTIAL | 49 | 4 | 359,046 | 0 | 2,000 (2,000–2,000) | 55.4 (55.3–55.6) |
 | compatibility | 50 | distance | pyvrp | UNSUPPORTED | — | — | — | — | — | — |
-| compatibility | 50 | distance | vroom | PARTIAL | 49 | 4 | 349,585 | 0 | 47 (47–47) | 75.1 (74.9–75.2) |
-| compatibility | 100 | distance | ortools | PARTIAL | 99 | 6 | 548,603 | 0 | 2,001 (2,001–2,001) | 59.2 (59.1–59.4) |
+| compatibility | 50 | distance | vroom | PARTIAL | 49 | 4 | 349,585 | 0 | 54 (50–58) | 74.9 (74.9–74.9) |
+| compatibility | 100 | distance | ortools | PARTIAL | 99 | 6 | 548,603 | 0 | 2,001 (2,000–2,001) | 59.4 |
 | compatibility | 100 | distance | pyvrp | UNSUPPORTED | — | — | — | — | — | — |
-| compatibility | 100 | distance | vroom | PARTIAL | 99 | 7 | 512,572 | 0 | 311 (302–319) | 77.0 (77.0–77.1) |
-| compatibility | 250 | distance | ortools | PARTIAL | 249 | 15 | 1,045,308 (1,045,241–1,045,375) | 0 | 2,001 (2,001–2,001) | 72.4 (72.2–72.6) |
+| compatibility | 100 | distance | vroom | PARTIAL | 99 | 7 | 512,572 | 0 | 350 (350–351) | 76.9 (76.7–77.2) |
+| compatibility | 250 | distance | ortools | PARTIAL | 249 | 15 | 1,045,375 | 0 | 2,000 (2,000–2,001) | 72.6 (72.5–72.6) |
 | compatibility | 250 | distance | pyvrp | UNSUPPORTED | — | — | — | — | — | — |
-| compatibility | 250 | distance | vroom | PARTIAL | 249 | 15 | 928,342 | 0 | 1,973 (1,964–1,981) | 87.8 (87.7–87.9) |
-| compatibility | 500 | distance | ortools | PARTIAL | 499 | 29 | 1,875,617 (1,875,293–1,875,941) | 0 | 2,004 (2,002–2,006) | 103.2 (103.1–103.3) |
+| compatibility | 250 | distance | vroom | PARTIAL | 249 | 15 | 928,342 | 0 | 2,015 (2,013–2,016) | 87.6 (87.3–87.8) |
+| compatibility | 500 | distance | ortools | PARTIAL | 499 | 29 | 1,879,702 (1,878,311–1,881,094) | 0 | 2,013 (2,013–2,014) | 103.4 (103.2–103.6) |
 | compatibility | 500 | distance | pyvrp | UNSUPPORTED | — | — | — | — | — | — |
-| compatibility | 500 | distance | vroom | PARTIAL | 499 | 28 | 1,648,228 (1,639,833–1,656,623) | 0 | 2,000 (1,998–2,003) | 115.2 (115.2–115.2) |
-| multi_depot | 10 | distance | ortools | FEASIBLE | 10 | 2 | 121,021 | 0 | 2,000 (2,000–2,000) | 52.4 (52.4–52.4) |
-| multi_depot | 10 | distance | pyvrp | FEASIBLE | 10 | 2 | 121,021 | 0 | 2,001 (2,001–2,001) | 40.9 |
-| multi_depot | 10 | distance | vroom | FEASIBLE | 10 | 2 | 121,021 | 0 | 3 (3–3) | 74.1 (74.0–74.3) |
-| multi_depot | 50 | distance | ortools | FEASIBLE | 50 | 4 | 257,460 | 0 | 2,000 (2,000–2,000) | 54.9 (54.7–55.0) |
-| multi_depot | 50 | distance | pyvrp | FEASIBLE | 50 | 4 | 253,408 | 0 | 2,003 (2,003–2,004) | 40.9 |
-| multi_depot | 50 | distance | vroom | FEASIBLE | 50 | 4 | 258,294 | 0 | 145 (117–174) | 74.9 (74.9–75.0) |
-| multi_depot | 100 | distance | ortools | FEASIBLE | 100 | 6 | 407,278 | 0 | 2,000 (2,000–2,001) | 58.9 (58.8–59.0) |
-| multi_depot | 100 | distance | pyvrp | FEASIBLE | 100 | 6 | 394,301 | 0 | 2,016 (2,014–2,017) | 42.4 (42.4–42.4) |
-| multi_depot | 100 | distance | vroom | FEASIBLE | 100 | 6 | 402,407 | 0 | 683 (668–698) | 76.8 (76.8–76.9) |
-| multi_depot | 250 | distance | ortools | FEASIBLE | 250 | 15 | 837,409 | 0 | 2,001 (2,001–2,001) | 73.1 (73.0–73.1) |
-| multi_depot | 250 | distance | pyvrp | FEASIBLE | 250 | 14 | 719,385 | 0 | 2,031 (2,031–2,031) | 51.1 (51.0–51.3) |
-| multi_depot | 250 | distance | vroom | FEASIBLE | 250 | 14 | 753,284 | 0 | 2,037 (2,036–2,037) | 87.3 (86.9–87.7) |
-| multi_depot | 500 | distance | ortools | FEASIBLE | 500 | 29 | 1,531,626 (1,525,653–1,537,600) | 0 | 2,011 (2,003–2,019) | 102.6 (102.6–102.6) |
-| multi_depot | 500 | distance | pyvrp | FEASIBLE | 500 | 27 | 1,278,508 | 0 | 2,094 (2,089–2,099) | 82.5 |
-| multi_depot | 500 | distance | vroom | FEASIBLE | 500 | 26 | 1,377,182 (1,375,545–1,378,819) | 0 | 2,009 (2,005–2,012) | 114.8 (114.7–114.9) |
+| compatibility | 500 | distance | vroom | PARTIAL | 499 | 28 | 1,648,240 (1,647,132–1,649,347) | 0 | 2,024 (2,008–2,039) | 115.0 (114.9–115.1) |
+| multi_depot | 10 | distance | ortools | FEASIBLE | 10 | 2 | 121,021 | 0 | 2,000 (1,999–2,000) | 52.4 (52.4–52.5) |
+| multi_depot | 10 | distance | pyvrp | FEASIBLE | 10 | 2 | 121,021 | 0 | 2,001 (2,001–2,002) | 41.1 |
+| multi_depot | 10 | distance | vroom | FEASIBLE | 10 | 2 | 121,021 | 0 | 4 (3–4) | 74.0 (73.9–74.1) |
+| multi_depot | 50 | distance | ortools | FEASIBLE | 50 | 4 | 257,460 | 0 | 2,000 (2,000–2,001) | 55.2 (55.2–55.3) |
+| multi_depot | 50 | distance | pyvrp | FEASIBLE | 50 | 4 | 253,408 | 0 | 2,004 (2,003–2,004) | 41.1 |
+| multi_depot | 50 | distance | vroom | FEASIBLE | 50 | 4 | 258,294 | 0 | 129 (125–132) | 75.1 (74.8–75.3) |
+| multi_depot | 100 | distance | ortools | FEASIBLE | 100 | 6 | 407,278 | 0 | 2,001 (2,000–2,001) | 59.0 (58.9–59.0) |
+| multi_depot | 100 | distance | pyvrp | FEASIBLE | 100 | 6 | 393,474 | 0 | 2,012 (2,011–2,012) | 42.4 (42.4–42.4) |
+| multi_depot | 100 | distance | vroom | FEASIBLE | 100 | 6 | 402,407 | 0 | 607 (597–616) | 77.0 (76.8–77.2) |
+| multi_depot | 250 | distance | ortools | FEASIBLE | 250 | 15 | 851,724 | 0 | 2,001 (2,000–2,002) | 72.8 (72.8–72.9) |
+| multi_depot | 250 | distance | pyvrp | FEASIBLE | 250 | 14 | 722,004 (719,385–724,623) | 0 | 2,030 (2,030–2,031) | 51.5 |
+| multi_depot | 250 | distance | vroom | FEASIBLE | 250 | 14 | 753,284 | 0 | 2,037 (2,034–2,039) | 87.0 (86.8–87.3) |
+| multi_depot | 500 | distance | ortools | FEASIBLE | 500 | 29 | 1,537,776 (1,537,600–1,537,953) | 0 | 2,002 (2,002–2,003) | 102.7 (102.6–102.7) |
+| multi_depot | 500 | distance | pyvrp | FEASIBLE | 500 | 27 | 1,278,508 | 0 | 2,092 (2,092–2,092) | 82.7 |
+| multi_depot | 500 | distance | vroom | FEASIBLE | 500 | 26 | 1,374,568 | 0 | 2,031 (2,030–2,032) | 115.2 (115.0–115.4) |
 
 ### Track B · full constraints and objective policies
 
 | Family | Stops | Policy | Solver | Status | Served | Vehicles | Objective | Late s | Solve ms | Peak MiB |
 | --- | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| full | 10 | distance | ortools | PARTIAL | 6 | 2 | 301,496 | 1,070 | 2,000 (2,000–2,000) | 53.6 (53.5–53.6) |
+| full | 10 | distance | ortools | PARTIAL | 6 | 2 | 301,496 | 1,070 | 2,000 (2,000–2,001) | 53.7 (53.6–53.7) |
 | full | 10 | distance | pyvrp | UNSUPPORTED | — | — | — | — | — | — |
 | full | 10 | distance | vroom | UNSUPPORTED | — | — | — | — | — | — |
-| full | 10 | operating | ortools | PARTIAL | 6 | 2 | 577,068 | 1,070 | 2,000 (2,000–2,000) | 53.6 (53.6–53.7) |
-| full | 10 | time | ortools | PARTIAL | 6 | 2 | 128,211 | 0 | 2,000 (2,000–2,001) | 53.7 (53.6–53.7) |
-| full | 50 | distance | ortools | FEASIBLE | 50 | 5 | 426,089 | 18,257 | 2,002 (2,001–2,003) | 56.9 (56.8–56.9) |
+| full | 10 | operating | ortools | PARTIAL | 6 | 2 | 577,068 | 1,070 | 2,000 (2,000–2,000) | 53.7 (53.6–53.7) |
+| full | 10 | time | ortools | PARTIAL | 6 | 2 | 128,211 | 0 | 2,000 (2,000–2,001) | 53.7 (53.7–53.7) |
+| full | 50 | distance | ortools | FEASIBLE | 50 | 5 | 426,089 | 18,257 | 2,001 (2,001–2,002) | 56.7 (56.4–56.9) |
 | full | 50 | distance | pyvrp | UNSUPPORTED | — | — | — | — | — | — |
 | full | 50 | distance | vroom | UNSUPPORTED | — | — | — | — | — | — |
-| full | 50 | operating | ortools | FEASIBLE | 50 | 5 | 826,490 | 20,033 | 2,000 (2,000–2,000) | 56.5 (56.4–56.6) |
-| full | 50 | time | ortools | FEASIBLE | 50 | 5 | 96,466 | 16,236 | 2,000 (2,000–2,001) | 56.6 (56.6–56.6) |
-| full | 100 | distance | ortools | FEASIBLE | 100 | 10 | 645,000 | 22,825 | 2,000 (2,000–2,000) | 60.9 (60.8–60.9) |
+| full | 50 | operating | ortools | FEASIBLE | 50 | 5 | 826,490 | 20,033 | 2,001 (2,000–2,002) | 56.6 (56.6–56.7) |
+| full | 50 | time | ortools | FEASIBLE | 50 | 5 | 96,466 | 16,236 | 2,001 (2,001–2,001) | 56.7 |
+| full | 100 | distance | ortools | FEASIBLE | 100 | 10 | 645,000 | 22,825 | 2,001 (2,000–2,001) | 61.1 (61.0–61.1) |
 | full | 100 | distance | pyvrp | UNSUPPORTED | — | — | — | — | — | — |
 | full | 100 | distance | vroom | UNSUPPORTED | — | — | — | — | — | — |
-| full | 100 | operating | ortools | FEASIBLE | 100 | 10 | 1,344,799 | 29,157 | 2,000 (2,000–2,001) | 60.8 (60.6–61.0) |
-| full | 100 | time | ortools | FEASIBLE | 100 | 10 | 110,053 | 14,407 | 2,000 (2,000–2,001) | 60.6 (60.5–60.7) |
-| full | 250 | distance | ortools | FEASIBLE | 250 | 19 | 1,451,308 (1,444,221–1,458,396) | 72,456 (72,198–72,713) | 2,001 (2,001–2,002) | 75.2 (75.2–75.2) |
+| full | 100 | operating | ortools | FEASIBLE | 100 | 10 | 1,344,799 | 29,157 | 2,001 (2,000–2,001) | 60.8 (60.7–60.9) |
+| full | 100 | time | ortools | FEASIBLE | 100 | 10 | 110,053 | 14,407 | 2,009 (2,000–2,018) | 60.7 |
+| full | 250 | distance | ortools | FEASIBLE | 250 | 19 | 1,462,428 (1,459,132–1,465,723) | 73,791 (72,766–74,816) | 2,001 (2,001–2,002) | 75.4 (75.4–75.4) |
 | full | 250 | distance | pyvrp | UNSUPPORTED | — | — | — | — | — | — |
 | full | 250 | distance | vroom | UNSUPPORTED | — | — | — | — | — | — |
-| full | 250 | operating | ortools | FEASIBLE | 250 | 18 | 2,759,204 (2,733,908–2,784,499) | 95,504 (92,485–98,524) | 2,001 (2,000–2,001) | 75.4 |
-| full | 250 | time | ortools | FEASIBLE | 250 | 24 | 349,618 (344,754–354,481) | 55,254 (54,041–56,467) | 2,003 (2,001–2,005) | 75.5 (75.4–75.5) |
-| full | 500 | distance | ortools | FEASIBLE | 500 | 33 | 3,957,832 (3,953,384–3,962,281) | 506,133 (505,045–507,221) | 2,009 (2,006–2,011) | 107.8 (107.8–107.9) |
+| full | 250 | operating | ortools | FEASIBLE | 250 | 18 | 2,733,946 (2,731,244–2,736,647) | 91,602 (90,720–92,485) | 2,001 (2,000–2,001) | 75.3 (75.3–75.4) |
+| full | 250 | time | ortools | FEASIBLE | 250 | 24 | 370,855 (367,343–374,367) | 60,414 (59,505–61,322) | 2,001 (2,001–2,001) | 75.4 (75.4–75.5) |
+| full | 500 | distance | ortools | FEASIBLE | 500 | 32 (32–33) | 4,089,747 (4,060,629–4,118,865) | 549,459 (541,501–557,417) | 2,009 (2,001–2,016) | 107.9 (107.9–107.9) |
 | full | 500 | distance | pyvrp | UNSUPPORTED | — | — | — | — | — | — |
 | full | 500 | distance | vroom | UNSUPPORTED | — | — | — | — | — | — |
-| full | 500 | operating | ortools | FEASIBLE | 500 | 33 | 6,229,098 (6,182,798–6,275,399) | 474,270 (459,792–488,748) | 2,010 (2,010–2,010) | 107.4 (107.3–107.5) |
-| full | 500 | time | ortools | FEASIBLE | 500 | 34 | 2,356,710 (2,345,227–2,368,194) | 541,886 (538,708–545,064) | 2,011 (2,008–2,014) | 107.6 (107.6–107.7) |
+| full | 500 | operating | ortools | FEASIBLE | 500 | 33 | 6,264,762 (6,254,125–6,275,399) | 486,539 (484,330–488,748) | 2,006 (2,005–2,008) | 107.4 (107.4–107.5) |
+| full | 500 | time | ortools | FEASIBLE | 500 | 32 (31–34) | 2,473,790 (2,398,004–2,549,576) | 571,806 (552,159–591,452) | 2,009 (2,001–2,017) | 107.6 (107.5–107.7) |
 
 ## Edge cases
 
@@ -126,6 +126,9 @@ Values are medians with min–max when different. Objective values use the synth
 | tight_windows | vroom | PARTIAL | 1/1 |
 | time_limit_candidate | ortools | FEASIBLE | 1/1 |
 | time_limit_short | ortools | TIMEOUT_NO_CANDIDATE | 0/1 |
+| unreachable | ortools | PARTIAL | 1/1 |
+| unreachable | pyvrp | UNSUPPORTED | 0/1 |
+| unreachable | vroom | UNSUPPORTED | 0/1 |
 | volume | ortools | FEASIBLE | 1/1 |
 | volume | pyvrp | FEASIBLE | 1/1 |
 | volume | vroom | FEASIBLE | 1/1 |
@@ -139,9 +142,9 @@ The same verified full-case routes were rescored under each policy. [Cross-score
 
 | Optimized for | Distance m | Driving s | Vehicles | Unassigned | Late s | Distance score | Time score | Operating score |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| distance | 1,883,800 (1,883,704–1,883,897) | 169,375 (169,330–169,420) | 33 | 0 | 506,133 (505,045–507,221) | 3,957,832 (3,953,384–3,962,281) | 2,213,707 (2,209,310–2,218,104) | 6,382,758 (6,378,078–6,387,438) |
-| time | 1,972,408 (1,952,899–1,991,918) | 168,766 (167,538–169,995) | 34 | 0 | 541,886 (538,708–545,064) | 4,190,952 (4,184,155–4,197,750) | 2,356,710 (2,345,227–2,368,194) | 6,703,660 (6,673,668–6,733,653) |
-| operating | 1,872,691 (1,867,657–1,877,725) | 168,046 (167,531–168,560) | 33 | 0 | 474,270 (459,792–488,748) | 3,819,271 (3,766,393–3,872,149) | 2,084,926 (2,027,528–2,142,323) | 6,229,098 (6,182,798–6,275,399) |
+| distance | 1,843,161 (1,841,197–1,845,125) | 166,556 (166,182–166,931) | 32 (32–33) | 0 | 549,459 (541,501–557,417) | 4,089,747 (4,060,629–4,118,865) | 2,383,892 (2,352,735–2,415,050) | 6,465,078 (6,439,547–6,490,608) |
+| time | 1,952,415 (1,925,163–1,979,667) | 167,068 (165,168–168,968) | 32 (31–34) | 0 | 571,806 (552,159–591,452) | 4,288,387 (4,239,303–4,337,471) | 2,473,790 (2,398,004–2,549,576) | 6,774,506 (6,759,874–6,789,138) |
+| operating | 1,866,560 (1,865,463–1,867,657) | 167,662 (167,531–167,793) | 33 | 0 | 486,539 (484,330–488,748) | 3,862,216 (3,852,283–3,872,149) | 2,133,618 (2,124,913–2,142,323) | 6,264,762 (6,254,125–6,275,399) |
 
 ## Soft-window sensitivity
 
@@ -152,28 +155,28 @@ One factor changes at a time from the 10,800 s cap and rate 4. All scores below 
 | 10800 | 4 | 10 | PARTIAL | 6 | 1,070 | 2 | 301,496 |
 | 10800 | 4 | 50 | FEASIBLE | 50 | 18,257 | 5 | 426,089 |
 | 10800 | 4 | 100 | FEASIBLE | 100 | 22,825 | 10 | 645,000 |
-| 10800 | 4 | 250 | FEASIBLE | 250 | 72,456 (72,198–72,713) | 19 | 1,451,308 (1,444,221–1,458,396) |
-| 10800 | 4 | 500 | FEASIBLE | 500 | 506,133 (505,045–507,221) | 33 | 3,957,832 (3,953,384–3,962,281) |
+| 10800 | 4 | 250 | FEASIBLE | 250 | 73,791 (72,766–74,816) | 19 | 1,462,428 (1,459,132–1,465,723) |
+| 10800 | 4 | 500 | FEASIBLE | 500 | 549,459 (541,501–557,417) | 32 (32–33) | 4,089,747 (4,060,629–4,118,865) |
 | 1800 | 4 | 10 | PARTIAL | 6 | 1,070 | 2 | 301,496 |
 | 1800 | 4 | 50 | PARTIAL | 47 | 5,124 | 5 | 487,550 |
 | 1800 | 4 | 100 | FEASIBLE | 100 | 17,031 | 8 | 670,736 |
-| 1800 | 4 | 250 | FEASIBLE | 250 | 28,402 (27,227–29,578) | 20 | 1,310,554 (1,306,641–1,314,467) |
-| 1800 | 4 | 500 | FEASIBLE | 500 | 108,914 (106,173–111,655) | 37 | 2,821,486 (2,806,660–2,836,312) |
+| 1800 | 4 | 250 | FEASIBLE | 250 | 25,692 | 20 | 1,286,674 |
+| 1800 | 4 | 500 | FEASIBLE | 500 | 107,659 (106,900–108,418) | 37 | 2,812,308 (2,808,119–2,816,497) |
 | 5400 | 4 | 10 | PARTIAL | 6 | 1,070 | 2 | 301,496 |
 | 5400 | 4 | 50 | FEASIBLE | 50 | 18,257 | 5 | 426,089 |
 | 5400 | 4 | 100 | FEASIBLE | 100 | 20,377 | 10 | 650,240 |
-| 5400 | 4 | 250 | FEASIBLE | 250 | 60,556 (55,549–65,562) | 22 | 1,426,742 (1,404,734–1,448,751) |
-| 5400 | 4 | 500 | FEASIBLE | 500 | 325,988 (321,468–330,509) | 32 | 3,406,886 (3,399,263–3,414,510) |
+| 5400 | 4 | 250 | FEASIBLE | 250 | 75,440 (74,311–76,568) | 21 | 1,499,326 (1,490,636–1,508,016) |
+| 5400 | 4 | 500 | FEASIBLE | 500 | 346,515 (328,073–364,957) | 32 | 3,479,105 (3,424,435–3,533,775) |
 | 10800 | 1 | 10 | PARTIAL | 6 | 1,070 | 2 | 301,496 |
 | 10800 | 1 | 50 | FEASIBLE | 50 | 37,932 | 4 | 461,566 |
 | 10800 | 1 | 100 | FEASIBLE | 100 | 34,628 | 10 | 657,626 |
-| 10800 | 1 | 250 | FEASIBLE | 250 | 132,500 | 17 | 1,557,739 |
-| 10800 | 1 | 500 | FEASIBLE | 500 | 495,152 (494,752–495,552) | 31 | 3,857,858 (3,857,235–3,858,480) |
+| 10800 | 1 | 250 | FEASIBLE | 250 | 141,766 (140,745–142,786) | 17 | 1,618,003 (1,613,190–1,622,816) |
+| 10800 | 1 | 500 | FEASIBLE | 500 | 563,558 (562,575–564,542) | 31 | 4,129,536 (4,123,250–4,135,823) |
 | 10800 | 12 | 10 | PARTIAL | 6 | 0 | 2 | 309,328 |
 | 10800 | 12 | 50 | PARTIAL | 48 | 8,867 | 5 | 461,637 |
 | 10800 | 12 | 100 | FEASIBLE | 100 | 15,767 | 10 | 651,249 |
-| 10800 | 12 | 250 | FEASIBLE | 250 | 44,901 | 24 | 1,530,762 |
-| 10800 | 12 | 500 | FEASIBLE | 500 | 494,222 (490,871–497,574) | 35 | 3,973,582 (3,968,769–3,978,396) |
+| 10800 | 12 | 250 | FEASIBLE | 250 | 72,912 (67,954–77,870) | 22 (22–23) | 1,637,352 (1,632,268–1,642,437) |
+| 10800 | 12 | 500 | FEASIBLE | 500 | 547,658 (545,516–549,800) | 35 | 4,119,965 (4,111,285–4,128,645) |
 
 ## Modeling and limitations
 
@@ -193,13 +196,16 @@ OR-Tools is the broadest tested candidate for the full constraints. PyVRP is a u
 
 The installed package metadata reports OR-Tools Apache 2.0, PyVRP MIT and pyvroom BSD-2-Clause. A distribution-wide dependency and license review remains open. See the [VROOM API](https://github.com/VROOM-Project/vroom/blob/master/docs/API.md) and [PyVRP concepts](https://pyvrp.org/stable/setup/concepts.html) for model semantics.
 
-For the 500-stop hard-window baseline, median common scores were ortools 1,209,646 (1,209,465–1,209,826), pyvrp 1,039,558, vroom 1,113,440 (1,109,238–1,117,643). Lower is better for this policy. This is one synthetic instance per size and two runs, with no global optimality proof.
+The 50 ms candidate probe did not establish `TIMEOUT_WITH_CANDIDATE` coverage. The CPU was an i7-1165G7 and WSL2 had no explicit memory cap; see the environment record.
+
+For the 500-stop hard-window baseline, median common scores were ortools 1,209,966 (1,209,826–1,210,105), pyvrp 1,039,558, vroom 1,109,238. Lower is better for this policy. This is one synthetic instance per size and two runs, with no global optimality proof.
 
 ## Reproduce
 
 ```bash
-python benchmarks/phase-2/run-solvers.py --output /tmp/solver-results.jsonl --budget 2 --commit YOUR_COMMIT
-python benchmarks/phase-2/run-solvers.py --output /tmp/solver-sensitivity.jsonl --budget 2 --sensitivity --commit YOUR_COMMIT
+commit=$(git rev-parse HEAD)
+python benchmarks/phase-2/run-solvers.py --output /tmp/solver-results.jsonl --budget 2 --commit "$commit"
+python benchmarks/phase-2/run-solvers.py --output /tmp/solver-sensitivity.jsonl --budget 2 --sensitivity --commit "$commit"
 python benchmarks/phase-2/summarize-solvers.py --results /tmp/solver-results.jsonl
 ```
 

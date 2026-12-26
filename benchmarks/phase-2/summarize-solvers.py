@@ -73,7 +73,7 @@ def main():
     mismatch = [r for r in checked if r["verification"].get("objective_difference") not in (0, None)]
     lines = ["# Solver comparison and independent verification", "",
              "## Run record", "",
-             f'Base commit `{manifest["commit"]}` with the benchmark working-tree changes. '
+             f'Benchmark source commit `{manifest["commit"]}`, run from a clean checkout. '
              f'Platform `{manifest["platform"]}`, Python {manifest["python"]}. '
              f'Budget {manifest["budget_s"]} s per solve, two repetitions for main cases, one for edge cases. '
              "The short time-limit probes use 1 ms and 50 ms. See the environment record for CPU, RAM and versions.", "",
