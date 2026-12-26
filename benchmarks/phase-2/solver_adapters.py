@@ -27,13 +27,19 @@ def ortools_solve(case, budget):
     policy = case["policy"]
     def cost(i, j):
         a, b = manager.IndexToNode(i), manager.IndexToNode(j)
+        if case["duration"][a][b] is None:
+            return 0  # These arcs are removed from NextVar below.
         return case["distance"][a][b] * policy["distance"] + case["duration"][a][b] * policy["time"]
     cost_id = routing.RegisterTransitCallback(cost)
     routing.SetArcCostEvaluatorOfAllVehicles(cost_id)
     by_node = {o["node"]: o for o in orders}
     def transit(i, j):
         a, b = manager.IndexToNode(i), manager.IndexToNode(j)
-        return case["duration"][a][b] + (by_node[a]["service"] if a in by_node else 0)
+        return (case["duration"][a][b] or 0) + (by_node[a]["service"] if a in by_node else 0)
+    for i in range(routing.Size()):
+        for j in range(manager.GetNumberOfIndices()):
+            if i != j and case["duration"][manager.IndexToNode(i)][manager.IndexToNode(j)] is None:
+                routing.NextVar(i).RemoveValue(j)
     time_id = routing.RegisterTransitCallback(transit)
     routing.AddDimension(time_id, 43200, 43200, False, "Time")
     clock = routing.GetDimensionOrDie("Time")
@@ -95,6 +101,8 @@ def pyvrp_solve(case, budget):
     from pyvrp import Model
     from pyvrp.stop import MaxRuntime
 
+    if any(x is None for row in case["duration"] for x in row):
+        raise ValueError("PyVRP benchmark adapter does not support unreachable arcs")
     if any(o["soft"] or o["allowed"] is not None for o in case["orders"]) or case["policy_name"] != "distance":
         raise ValueError("PyVRP benchmark adapter does not support soft windows, arbitrary compatibility or this objective")
     tick = time.perf_counter()
@@ -150,6 +158,8 @@ def pyvrp_solve(case, budget):
 def vroom_solve(case, budget):
     import vroom
 
+    if any(x is None for row in case["duration"] for x in row):
+        raise ValueError("VROOM benchmark adapter does not support unreachable arcs")
     if any(o["soft"] for o in case["orders"]) or case["policy_name"] != "distance":
         raise ValueError("VROOM benchmark adapter does not support soft windows or this objective")
     tick = time.perf_counter()

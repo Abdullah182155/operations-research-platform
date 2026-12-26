@@ -23,6 +23,14 @@ Use the tested redis:// scheme with redis-py 8.2.1, Kombu 5.7.0, Celery 5.7.0 an
 
 The broker restart used an empty, nonpersistent broker and submitted a new task afterward. Survival of queued messages across broker loss was not tested. The task uses a synthetic result and a single worker; application-level side effects and concurrent workers remain untested.
 
+## Pending acceptance cases
+
+- Pre-committed `QUEUED` run and durable outbox row followed by publish failure or a crash, then reconciliation and retry with the same `run_id` and `idempotency_key`.
+- Atomic `QUEUED` state guard on worker claim and redelivery after `DONE`, with no duplicate result, approval or KPI effects.
+- A queued message across broker restart, including recovery when the broker loses it.
+
+The synthetic worker currently increments attempts on conflict and is not evidence of the production state guard. These cases remain pending before Phase 3 authorization.
+
 ## Reproduce
 
 Activate the Phase 2 environment in WSL, then run

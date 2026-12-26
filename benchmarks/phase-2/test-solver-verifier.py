@@ -39,7 +39,7 @@ class VerifierTests(unittest.TestCase):
             ("SHIFT_OR_DURATION_EXCEEDED", lambda c, s: c["vehicles"][0].update(max_duration=50)),
             ("OBJECTIVE_MISMATCH", lambda c, s: s.update(objective=1999)),
             ("INCOMPATIBLE_OR_DEPOT", lambda c, s: c["orders"][0].update(allowed=[])),
-            ("MATRIX_VALUE", lambda c, s: c["duration"][0].__setitem__(1, None)),
+            ("MATRIX_VALUE", lambda c, s: c["duration"][0].__setitem__(1, -1)),
         ]
         for code, mutate in mutations:
             with self.subTest(code=code):
@@ -53,6 +53,33 @@ class VerifierTests(unittest.TestCase):
         case, _ = fixture()
         case["orders"][0].update(early=100, late=1)
         self.assertIn("WINDOW_BOUNDS", validate(case))
+
+    def test_unreachable_arc_is_valid_but_forbidden(self):
+        case, candidate = fixture()
+        case["duration"][1][2] = case["distance"][1][2] = None
+        self.assertEqual(validate(case), [])
+        self.assertIn("UNREACHABLE_ARC", verify(case, candidate)["violations"])
+        case["distance"][1][2] = 100
+        self.assertIn("MATRIX_REACHABILITY_MISMATCH", validate(case))
+
+    def test_solver_avoids_unreachable_and_preserves_partition(self):
+        try:
+            import ortools  # noqa: F401
+        except ImportError:
+            self.skipTest("OR-Tools is not installed")
+        from solver_adapters import ortools_solve
+        case, _ = fixture()
+        case["orders"][0]["soft"] = False
+        case["orders"][1]["soft"] = False
+        case["policy_name"] = "distance"
+        for key in ("duration", "distance"):
+            for i in (0, 1):
+                case[key][i][2] = case[key][2][i] = None
+        candidate, _ = ortools_solve(case, 0.1)
+        self.assertIsNotNone(candidate)
+        self.assertEqual(candidate["unassigned"], [1])
+        result = verify(case, candidate)
+        self.assertTrue(result["passed"], result)
 
 
 if __name__ == "__main__":

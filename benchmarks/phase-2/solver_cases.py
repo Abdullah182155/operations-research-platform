@@ -98,7 +98,13 @@ def make_case(road, core, size, fleet, family="baseline", policy="distance"):
             "vehicles": vehicles, "orders": orders, "duration": scaled("duration"),
             "distance": scaled("distance"), "source_indices": source}
     if family == "invalid_matrix":
-        case["duration"][0][1] = None
+        case["duration"][0][1] = -1
+    if family == "unreachable":
+        node = orders[-1]["node"]
+        for key in ("duration", "distance"):
+            for i in range(len(case[key])):
+                if i != node:
+                    case[key][i][node] = case[key][node][i] = None
     if family == "invalid_window":
         orders[0].update(early=100, late=1)
     return case
@@ -112,10 +118,14 @@ def validate(case):
         if len(matrix) != n or any(len(row) != n for row in matrix):
             errors.append("MATRIX_DIMENSIONS")
             continue
-        if any(type(x) is not int or x < 0 for row in matrix for x in row):
+        if any(x is not None and (type(x) is not int or x < 0) for row in matrix for x in row):
             errors.append("MATRIX_VALUE")
         if any(matrix[i][i] != 0 for i in range(n)):
             errors.append("MATRIX_DIAGONAL")
+    if all(len(case[k]) == n and all(len(row) == n for row in case[k]) for k in ("duration", "distance")):
+        if any((case["duration"][i][j] is None) != (case["distance"][i][j] is None)
+               for i in range(n) for j in range(n)):
+            errors.append("MATRIX_REACHABILITY_MISMATCH")
     if any(o["early"] > o["late"] or o["late_cap"] < 0 for o in case["orders"]):
         errors.append("WINDOW_BOUNDS")
     return sorted(set(errors))
@@ -170,6 +180,8 @@ def verify(case, candidate):
             if not compatible(o, v):
                 errors.add("INCOMPATIBLE_OR_DEPOT")
             travel = case["duration"][node][o["node"]]
+            if travel is None or case["distance"][node][o["node"]] is None:
+                return {"passed": False, "violations": ["UNREACHABLE_ARC"], "objective_difference": None}
             arrival = clock + travel
             start = visit["start"]
             if start < arrival or start < o["early"]:
@@ -187,6 +199,8 @@ def verify(case, candidate):
         if any(load[d] > v["capacity"][d] for d in case["dimensions"]):
             errors.add("CAPACITY_EXCEEDED")
         back = case["duration"][node][v["depot"]]
+        if back is None or case["distance"][node][v["depot"]] is None:
+            return {"passed": False, "violations": ["UNREACHABLE_ARC"], "objective_difference": None}
         distance += case["distance"][node][v["depot"]]
         drive += back
         if route["end_time"] < clock + back:

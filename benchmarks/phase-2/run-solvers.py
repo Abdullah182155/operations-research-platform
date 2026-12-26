@@ -71,7 +71,7 @@ def schedule(quick):
         for solver in ("pyvrp", "vroom"):
             jobs.append(("full", size, fleet, "distance", solver, 1))
     for family in ("weight", "volume", "oversized", "aggregate_deficit", "tight_windows", "colocated", "mandatory_infeasible",
-                   "invalid_matrix", "invalid_window"):
+                   "invalid_matrix", "invalid_window", "unreachable"):
         for solver in SOLVERS:
             jobs.append((family, 10, 2, "distance", solver, 1))
     jobs.append(("time_limit_short", 500, 50, "distance", "ortools", 1))
@@ -80,6 +80,8 @@ def schedule(quick):
 
 
 def unsupported(family, solver):
+    if family == "unreachable" and solver != "ortools":
+        return "This adapter does not support unreachable matrix arcs."
     if family == "full" and solver != "ortools":
         return "Soft time windows with bounded lateness and linear penalty are not supported by this adapter."
     if family == "compatibility" and solver == "pyvrp":

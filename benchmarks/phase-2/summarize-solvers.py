@@ -190,8 +190,11 @@ def main():
               "The installed package metadata reports OR-Tools Apache 2.0, PyVRP MIT and pyvroom BSD-2-Clause. "
               "A distribution-wide dependency and license review remains open. See the [VROOM API](https://github.com/VROOM-Project/vroom/blob/master/docs/API.md) "
               "and [PyVRP concepts](https://pyvrp.org/stable/setup/concepts.html) for model semantics.", "",
-              "## Reproduce", "", "```bash", "python benchmarks/phase-2/run-solvers.py --output /tmp/solver-results.jsonl --budget 2 --commit YOUR_COMMIT",
-              "python benchmarks/phase-2/run-solvers.py --output /tmp/solver-sensitivity.jsonl --budget 2 --sensitivity --commit YOUR_COMMIT",
+              "The 50 ms candidate probe did not establish `TIMEOUT_WITH_CANDIDATE` coverage. "
+              "The CPU was an i7-1165G7 and WSL2 had no explicit memory cap; see the environment record.", "",
+              "## Reproduce", "", "```bash", 'commit=$(git rev-parse HEAD)',
+              'python benchmarks/phase-2/run-solvers.py --output /tmp/solver-results.jsonl --budget 2 --commit "$commit"',
+              'python benchmarks/phase-2/run-solvers.py --output /tmp/solver-sensitivity.jsonl --budget 2 --sensitivity --commit "$commit"',
               "python benchmarks/phase-2/summarize-solvers.py --results /tmp/solver-results.jsonl", "```", "",
               "Run in WSL after Tasks 1 and 2. The output directory must be writable. The runner saves the manifest alongside the JSONL. "
               "Replay each result file with `python benchmarks/phase-2/audit-solver-results.py /tmp/solver-results.jsonl` "
