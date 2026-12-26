@@ -1,0 +1,678 @@
+{
+  "regions": {
+    "cairo": {
+      "10": {
+        "timings": {
+          "batched_default": {
+            "median_ms": 26.479197999947246,
+            "min_ms": 25.245230999985324,
+            "max_ms": 26.53793499996482,
+            "requests": 1,
+            "distinct_hashes": 1
+          },
+          "full_override": {
+            "median_ms": 25.00739800007068,
+            "min_ms": 24.575483000035092,
+            "max_ms": 26.862951999987672,
+            "requests": 1,
+            "distinct_hashes": 1
+          }
+        },
+        "full_vs_batch": {
+          "duration": {
+            "different_cells": 0,
+            "null_mismatches": 0,
+            "max_absolute": 0,
+            "largest_examples": []
+          },
+          "distance": {
+            "different_cells": 0,
+            "null_mismatches": 0,
+            "max_absolute": 0,
+            "largest_examples": []
+          }
+        }
+      },
+      "50": {
+        "timings": {
+          "batched_default": {
+            "median_ms": 174.49595200002932,
+            "min_ms": 157.637531999967,
+            "max_ms": 202.8089100000443,
+            "requests": 4,
+            "distinct_hashes": 1
+          },
+          "full_override": {
+            "median_ms": 110.5852270000014,
+            "min_ms": 100.81112000000303,
+            "max_ms": 116.2051320000046,
+            "requests": 1,
+            "distinct_hashes": 1
+          }
+        },
+        "full_vs_batch": {
+          "duration": {
+            "different_cells": 0,
+            "null_mismatches": 0,
+            "max_absolute": 0,
+            "largest_examples": []
+          },
+          "distance": {
+            "different_cells": 1,
+            "null_mismatches": 0,
+            "max_absolute": 0.1,
+            "largest_examples": [
+              {
+                "row": 50,
+                "col": 45,
+                "a": 13746.7,
+                "b": 13746.6,
+                "absolute": 0.1000000000003638
+              }
+            ]
+          }
+        }
+      },
+      "100": {
+        "timings": {
+          "batched_default": {
+            "median_ms": 534.8758819999375,
+            "min_ms": 529.8429339999302,
+            "max_ms": 542.1669270000393,
+            "requests": 9,
+            "distinct_hashes": 1
+          },
+          "full_override": {
+            "median_ms": 243.87318099991262,
+            "min_ms": 235.87495299989314,
+            "max_ms": 263.4095780000507,
+            "requests": 1,
+            "distinct_hashes": 1
+          }
+        },
+        "full_vs_batch": {
+          "duration": {
+            "different_cells": 0,
+            "null_mismatches": 0,
+            "max_absolute": 0,
+            "largest_examples": []
+          },
+          "distance": {
+            "different_cells": 7,
+            "null_mismatches": 0,
+            "max_absolute": 0.1,
+            "largest_examples": [
+              {
+                "row": 23,
+                "col": 100,
+                "a": 18850.1,
+                "b": 18850.2,
+                "absolute": 0.10000000000218279
+              },
+              {
+                "row": 100,
+                "col": 88,
+                "a": 18924.6,
+                "b": 18924.7,
+                "absolute": 0.10000000000218279
+              },
+              {
+                "row": 8,
+                "col": 100,
+                "a": 16273,
+                "b": 16272.9,
+                "absolute": 0.1000000000003638
+              }
+            ]
+          }
+        }
+      },
+      "250": {
+        "timings": {
+          "batched_default": {
+            "median_ms": 3162.523114999999,
+            "min_ms": 2858.5247659999595,
+            "max_ms": 3252.4010549999502,
+            "requests": 36,
+            "distinct_hashes": 1
+          },
+          "full_override": {
+            "median_ms": 847.0978830000604,
+            "min_ms": 838.166585999943,
+            "max_ms": 914.8183309999922,
+            "requests": 1,
+            "distinct_hashes": 1
+          }
+        },
+        "full_vs_batch": {
+          "duration": {
+            "different_cells": 0,
+            "null_mismatches": 0,
+            "max_absolute": 0,
+            "largest_examples": []
+          },
+          "distance": {
+            "different_cells": 5,
+            "null_mismatches": 0,
+            "max_absolute": 0.1,
+            "largest_examples": [
+              {
+                "row": 97,
+                "col": 250,
+                "a": 9949.4,
+                "b": 9949.5,
+                "absolute": 0.1000000000003638
+              },
+              {
+                "row": 200,
+                "col": 250,
+                "a": 12444.4,
+                "b": 12444.5,
+                "absolute": 0.1000000000003638
+              },
+              {
+                "row": 250,
+                "col": 9,
+                "a": 15371.1,
+                "b": 15371,
+                "absolute": 0.1000000000003638
+              }
+            ]
+          }
+        }
+      },
+      "500": {
+        "timings": {
+          "batched_default": {
+            "median_ms": 13224.412162000022,
+            "min_ms": 11985.804216000019,
+            "max_ms": 15626.481786,
+            "requests": 121,
+            "distinct_hashes": 1
+          },
+          "full_override": {
+            "median_ms": 2675.611375000017,
+            "min_ms": 2503.1368139999586,
+            "max_ms": 2692.5474660000646,
+            "requests": 1,
+            "distinct_hashes": 1
+          }
+        },
+        "full_vs_batch": {
+          "duration": {
+            "different_cells": 0,
+            "null_mismatches": 0,
+            "max_absolute": 0,
+            "largest_examples": []
+          },
+          "distance": {
+            "different_cells": 23,
+            "null_mismatches": 0,
+            "max_absolute": 0.1,
+            "largest_examples": [
+              {
+                "row": 263,
+                "col": 500,
+                "a": 18433.9,
+                "b": 18433.8,
+                "absolute": 0.10000000000218279
+              },
+              {
+                "row": 500,
+                "col": 327,
+                "a": 19811.6,
+                "b": 19811.7,
+                "absolute": 0.10000000000218279
+              },
+              {
+                "row": 57,
+                "col": 500,
+                "a": 14938.4,
+                "b": 14938.5,
+                "absolute": 0.1000000000003638
+              }
+            ]
+          }
+        },
+        "fully_isolated_source_indices": [],
+        "reachability": {
+          "component_sizes": [
+            495,
+            6
+          ],
+          "smaller_components": [
+            [
+              114,
+              172,
+              220,
+              276,
+              331,
+              401
+            ]
+          ]
+        }
+      }
+    },
+    "egypt": {
+      "10": {
+        "timings": {
+          "batched_default": {
+            "median_ms": 38.69783799996185,
+            "min_ms": 34.68718199997056,
+            "max_ms": 40.048311000077774,
+            "requests": 1,
+            "distinct_hashes": 1
+          },
+          "full_override": {
+            "median_ms": 31.992267999953583,
+            "min_ms": 31.49172799999178,
+            "max_ms": 32.777218000092034,
+            "requests": 1,
+            "distinct_hashes": 1
+          }
+        },
+        "full_vs_batch": {
+          "duration": {
+            "different_cells": 0,
+            "null_mismatches": 0,
+            "max_absolute": 0,
+            "largest_examples": []
+          },
+          "distance": {
+            "different_cells": 0,
+            "null_mismatches": 0,
+            "max_absolute": 0,
+            "largest_examples": []
+          }
+        }
+      },
+      "50": {
+        "timings": {
+          "batched_default": {
+            "median_ms": 223.5940280000932,
+            "min_ms": 213.8731679999637,
+            "max_ms": 235.03717599999163,
+            "requests": 4,
+            "distinct_hashes": 1
+          },
+          "full_override": {
+            "median_ms": 142.33313400006864,
+            "min_ms": 137.94949999999062,
+            "max_ms": 145.43695999998363,
+            "requests": 1,
+            "distinct_hashes": 1
+          }
+        },
+        "full_vs_batch": {
+          "duration": {
+            "different_cells": 0,
+            "null_mismatches": 0,
+            "max_absolute": 0,
+            "largest_examples": []
+          },
+          "distance": {
+            "different_cells": 1,
+            "null_mismatches": 0,
+            "max_absolute": 0.1,
+            "largest_examples": [
+              {
+                "row": 50,
+                "col": 45,
+                "a": 13746.7,
+                "b": 13746.6,
+                "absolute": 0.1000000000003638
+              }
+            ]
+          }
+        }
+      },
+      "100": {
+        "timings": {
+          "batched_default": {
+            "median_ms": 762.7633019999394,
+            "min_ms": 753.9458530000047,
+            "max_ms": 777.2074690000181,
+            "requests": 9,
+            "distinct_hashes": 1
+          },
+          "full_override": {
+            "median_ms": 326.03442200002064,
+            "min_ms": 315.09560099993905,
+            "max_ms": 347.34353700002885,
+            "requests": 1,
+            "distinct_hashes": 1
+          }
+        },
+        "full_vs_batch": {
+          "duration": {
+            "different_cells": 0,
+            "null_mismatches": 0,
+            "max_absolute": 0,
+            "largest_examples": []
+          },
+          "distance": {
+            "different_cells": 6,
+            "null_mismatches": 0,
+            "max_absolute": 0.1,
+            "largest_examples": [
+              {
+                "row": 100,
+                "col": 88,
+                "a": 18924.6,
+                "b": 18924.7,
+                "absolute": 0.10000000000218279
+              },
+              {
+                "row": 8,
+                "col": 100,
+                "a": 16273,
+                "b": 16272.9,
+                "absolute": 0.1000000000003638
+              },
+              {
+                "row": 100,
+                "col": 84,
+                "a": 13142.9,
+                "b": 13143,
+                "absolute": 0.1000000000003638
+              }
+            ]
+          }
+        }
+      },
+      "250": {
+        "timings": {
+          "batched_default": {
+            "median_ms": 4254.402071999948,
+            "min_ms": 4189.1860699998915,
+            "max_ms": 4427.673196000001,
+            "requests": 36,
+            "distinct_hashes": 1
+          },
+          "full_override": {
+            "median_ms": 1136.7326979999461,
+            "min_ms": 1089.887062999992,
+            "max_ms": 1153.0286549999573,
+            "requests": 1,
+            "distinct_hashes": 1
+          }
+        },
+        "full_vs_batch": {
+          "duration": {
+            "different_cells": 0,
+            "null_mismatches": 0,
+            "max_absolute": 0,
+            "largest_examples": []
+          },
+          "distance": {
+            "different_cells": 5,
+            "null_mismatches": 0,
+            "max_absolute": 0.1,
+            "largest_examples": [
+              {
+                "row": 97,
+                "col": 250,
+                "a": 9949.4,
+                "b": 9949.5,
+                "absolute": 0.1000000000003638
+              },
+              {
+                "row": 200,
+                "col": 250,
+                "a": 12444.4,
+                "b": 12444.5,
+                "absolute": 0.1000000000003638
+              },
+              {
+                "row": 250,
+                "col": 9,
+                "a": 15371.1,
+                "b": 15371,
+                "absolute": 0.1000000000003638
+              }
+            ]
+          }
+        }
+      },
+      "500": {
+        "timings": {
+          "batched_default": {
+            "median_ms": 14750.459116000002,
+            "min_ms": 14727.39448099992,
+            "max_ms": 14797.335985000018,
+            "requests": 121,
+            "distinct_hashes": 1
+          },
+          "full_override": {
+            "median_ms": 3070.9292079999386,
+            "min_ms": 3069.544476000033,
+            "max_ms": 3080.743003000066,
+            "requests": 1,
+            "distinct_hashes": 1
+          }
+        },
+        "full_vs_batch": {
+          "duration": {
+            "different_cells": 0,
+            "null_mismatches": 0,
+            "max_absolute": 0,
+            "largest_examples": []
+          },
+          "distance": {
+            "different_cells": 19,
+            "null_mismatches": 0,
+            "max_absolute": 0.1,
+            "largest_examples": [
+              {
+                "row": 150,
+                "col": 500,
+                "a": 23566.6,
+                "b": 23566.7,
+                "absolute": 0.10000000000218279
+              },
+              {
+                "row": 205,
+                "col": 500,
+                "a": 17162.1,
+                "b": 17162.2,
+                "absolute": 0.10000000000218279
+              },
+              {
+                "row": 263,
+                "col": 500,
+                "a": 18433.9,
+                "b": 18433.8,
+                "absolute": 0.10000000000218279
+              }
+            ]
+          }
+        },
+        "fully_isolated_source_indices": [],
+        "reachability": {
+          "component_sizes": [
+            495,
+            6
+          ],
+          "smaller_components": [
+            [
+              114,
+              172,
+              220,
+              276,
+              331,
+              401
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "cairo_vs_egypt_full": {
+    "10": {
+      "duration": {
+        "different_cells": 0,
+        "null_mismatches": 0,
+        "max_absolute": 0,
+        "largest_examples": []
+      },
+      "distance": {
+        "different_cells": 1,
+        "null_mismatches": 0,
+        "max_absolute": 0.1,
+        "largest_examples": [
+          {
+            "row": 10,
+            "col": 6,
+            "a": 16721.9,
+            "b": 16722,
+            "absolute": 0.09999999999854481
+          }
+        ]
+      }
+    },
+    "50": {
+      "duration": {
+        "different_cells": 0,
+        "null_mismatches": 0,
+        "max_absolute": 0,
+        "largest_examples": []
+      },
+      "distance": {
+        "different_cells": 10,
+        "null_mismatches": 0,
+        "max_absolute": 0.1,
+        "largest_examples": [
+          {
+            "row": 14,
+            "col": 15,
+            "a": 18227.8,
+            "b": 18227.9,
+            "absolute": 0.10000000000218279
+          },
+          {
+            "row": 4,
+            "col": 26,
+            "a": 5368,
+            "b": 5367.9,
+            "absolute": 0.1000000000003638
+          },
+          {
+            "row": 21,
+            "col": 31,
+            "a": 15728.2,
+            "b": 15728.1,
+            "absolute": 0.1000000000003638
+          }
+        ]
+      }
+    },
+    "100": {
+      "duration": {
+        "different_cells": 0,
+        "null_mismatches": 0,
+        "max_absolute": 0,
+        "largest_examples": []
+      },
+      "distance": {
+        "different_cells": 43,
+        "null_mismatches": 0,
+        "max_absolute": 0.1,
+        "largest_examples": [
+          {
+            "row": 14,
+            "col": 15,
+            "a": 18227.8,
+            "b": 18227.9,
+            "absolute": 0.10000000000218279
+          },
+          {
+            "row": 23,
+            "col": 100,
+            "a": 18850.1,
+            "b": 18850.2,
+            "absolute": 0.10000000000218279
+          },
+          {
+            "row": 41,
+            "col": 90,
+            "a": 30184.4,
+            "b": 30184.3,
+            "absolute": 0.10000000000218279
+          }
+        ]
+      }
+    },
+    "250": {
+      "duration": {
+        "different_cells": 0,
+        "null_mismatches": 0,
+        "max_absolute": 0,
+        "largest_examples": []
+      },
+      "distance": {
+        "different_cells": 196,
+        "null_mismatches": 0,
+        "max_absolute": 0.1,
+        "largest_examples": [
+          {
+            "row": 4,
+            "col": 163,
+            "a": 22639.1,
+            "b": 22639.2,
+            "absolute": 0.10000000000218279
+          },
+          {
+            "row": 14,
+            "col": 15,
+            "a": 18227.8,
+            "b": 18227.9,
+            "absolute": 0.10000000000218279
+          },
+          {
+            "row": 18,
+            "col": 221,
+            "a": 18184.4,
+            "b": 18184.3,
+            "absolute": 0.10000000000218279
+          }
+        ]
+      }
+    },
+    "500": {
+      "duration": {
+        "different_cells": 0,
+        "null_mismatches": 0,
+        "max_absolute": 0,
+        "largest_examples": []
+      },
+      "distance": {
+        "different_cells": 764,
+        "null_mismatches": 0,
+        "max_absolute": 0.1,
+        "largest_examples": [
+          {
+            "row": 4,
+            "col": 163,
+            "a": 22639.1,
+            "b": 22639.2,
+            "absolute": 0.10000000000218279
+          },
+          {
+            "row": 14,
+            "col": 15,
+            "a": 18227.8,
+            "b": 18227.9,
+            "absolute": 0.10000000000218279
+          },
+          {
+            "row": 14,
+            "col": 291,
+            "a": 16610.3,
+            "b": 16610.4,
+            "absolute": 0.10000000000218279
+          }
+        ]
+      }
+    }
+  }
+}
