@@ -1473,10 +1473,10 @@
   "artifact_storage": {
     "results_file": "eval-results.jsonl.gz",
     "encoding": "gzip-compressed UTF-8 JSONL",
-    "uncompressed_sha256": "b0f4bf9666d61b1d1c00a7d8f8899ddb185d6f8dc0dbb95bed2e0f7bc9af0d8c",
-    "compressed_sha256": "340c0f0922f39b5935c01aeb72b43bbb888b39e2c52868f84f940cd10abeff41",
-    "uncompressed_bytes": 47454344,
-    "compressed_bytes": 1490683,
+    "uncompressed_sha256": "3192fae116fa749151ae75ca793cc4ea8fc8004824db9ead1eb1249315ef4952",
+    "compressed_sha256": "252dc272a7a06d57919c57c8266f47792970ed7543f600031e2501274e84896d",
+    "uncompressed_bytes": 47838948,
+    "compressed_bytes": 1492993,
     "local_uncompressed_file": "eval-results.jsonl",
     "local_uncompressed_file_ignored": true
   },
