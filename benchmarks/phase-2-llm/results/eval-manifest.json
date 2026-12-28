@@ -2,10 +2,10 @@
   "schema_version": 2,
   "benchmark_name": "ORP Phase 2 LLM Draft Evaluation",
   "prompt_version": "orp-llm-draft-v2",
-  "scorer_version": "orp-score-v2",
+  "scorer_version": "orp-score-v3",
   "benchmark_status": "RUNS_RECORDED",
   "created_utc": "2026-12-27T19:46:22.981541+00:00",
-  "last_updated_utc": "2026-12-27T23:07:32Z",
+  "last_updated_utc": "2026-12-28T15:49:05Z",
   "repository_commit_sha": "00be0500c3346533ebe52183c4e543466fd440fc",
   "dataset": {
     "path": "eval-cases-heldout-r4.jsonl",
@@ -1242,7 +1242,8 @@
     "manual_fallback_contract_recorded": true,
     "core_workflow_dependency": false,
     "application_behavior_tested": false,
-    "limitation": "Phase 3 application code is absent; this records only the benchmark harness no-call and unchanged-input contract."
+    "limitation": "Phase 3 application code is absent; this records only the benchmark harness no-call and unchanged-input contract.",
+    "application_fallback_verification": "PENDING"
   },
   "manual_review": {
     "arabic_review": "PENDING",
@@ -1478,5 +1479,24 @@
     "compressed_bytes": 1490683,
     "local_uncompressed_file": "eval-results.jsonl",
     "local_uncompressed_file_ignored": true
+  },
+  "previous_scorer_version": "orp-score-v2",
+  "rescored_note": "All 3,744 completed model_evaluation rows (154 error rows untouched) were rescored in place from archived raw_response values using orp-score-v3 (exact parameter matching, non-empty and expected-constraint-associated source quotes, non-empty ambiguity quotes, and narrative assigned_count/unassigned_count field binding). Original orp-score-v2 provenance is retained in previous_scorer_version on each rescored row.",
+  "results_archive": {
+    "path": "benchmarks/phase-2-llm/results/eval-results.jsonl.gz",
+    "size_bytes": 1492993,
+    "sha256": "252dc272a7a06d57919c57c8266f47792970ed7543f600031e2501274e84896d",
+    "record_count": 3898,
+    "uncompressed_tracked": false
+  },
+  "runtime_coverage": {
+    "llama_cpp_runs_completed": 13,
+    "ollama_runs_completed": 0,
+    "ollama_status": "DEFERRED_BY_OWNER_LLAMA_CPP_SELECTED_FOR_BENCHMARKING",
+    "owner_decision": {
+      "date": "2026-12-28",
+      "decision": "Use llama.cpp (llama-server) as the benchmark runtime; skip the separate Ollama comparison for this round.",
+      "rationale": "Ollama wraps llama.cpp. llama.cpp provides direct commit pinning, exact GGUF SHA-256 verification, dual-T4 parallel slot control, and strict JSON Schema handling. Re-running 13 candidates on Ollama is unnecessary while no model passes the selection gate. The evaluator retains Ollama support if a future deployment requires it."
+    }
   }
 }

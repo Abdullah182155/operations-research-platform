@@ -23,10 +23,10 @@ GATE_METRICS = {
     "CONSTRAINT_DRAFT": ["supported_constraint_precision", "supported_constraint_recall", "source_quote_fidelity",
         "ambiguity_precision", "ambiguity_recall", "missing_field_precision", "missing_field_recall",
         "unsupported_request_detection_precision", "unsupported_request_detection_recall"],
-    "RESULT_NARRATIVE": ["narrative_present", "grounding_zero_invented_numbers"],
+    "RESULT_NARRATIVE": ["narrative_present", "grounding_zero_invented_numbers", "grounding_fact_fields_match"],
 }
 PROMPT_VERSION = "orp-llm-draft-v2"
-SCORER_VERSION = "orp-score-v2"
+SCORER_VERSION = "orp-score-v3"
 TARGET_FIELDS = (
     "order_id", "customer_name", "external_reference", "weight_kg", "volume_m3", "source_depot",
     "window_earliest_local", "window_latest_local", "window_type", "service_duration_seconds",
@@ -75,15 +75,15 @@ def output_schema(draft_type: str) -> dict[str, Any]:
             "properties": {"rule_id": {"type": "string"}, "constraint_type": {"type": "string", "enum": list(CONSTRAINT_TYPES)},
                 "parameters": {"type": "object", "additionalProperties": False, "properties": PARAMETER_PROPERTIES}},
             "required": ["rule_id", "constraint_type", "parameters"]}
-        ambiguity_properties["source_quote"] = {"type": "string"}
+        ambiguity_properties["source_quote"] = {"type": "string", "minLength": 1}
     elif draft_type == "RESULT_NARRATIVE":
         proposal = {"type": "object", "additionalProperties": False,
             "properties": {"narrative": {"type": "string", "minLength": 1}}, "required": ["narrative"]}
-        ambiguity_properties["source_quote"] = {"type": "string"}
+        ambiguity_properties["source_quote"] = {"type": "string", "minLength": 1}
     else:
         raise ValueError(f"Unknown draft type: {draft_type}")
     trace = {"type": "object", "additionalProperties": False,
-        "properties": {"rule_id": {"type": "string"}, "source_quote": {"type": "string"},
+        "properties": {"rule_id": {"type": "string"}, "source_quote": {"type": "string", "minLength": 1},
             "constraint_type": {"type": "string", "enum": list(CONSTRAINT_TYPES)},
             "parameters": {"type": "object", "additionalProperties": False, "properties": PARAMETER_PROPERTIES}},
         "required": ["rule_id", "source_quote", "constraint_type", "parameters"]}
@@ -398,8 +398,122 @@ def normalized_mapping(item: dict[str, Any]) -> tuple[str, str, str | None] | No
         return None
     return source, target, unit if isinstance(unit, str) else None
 
+def _param_values_equal(actual: Any, expected: Any) -> bool:
+    if isinstance(actual, bool) or isinstance(expected, bool):
+        return type(actual) is type(expected) and actual == expected
+    if isinstance(actual, (int, float)) and isinstance(expected, (int, float)):
+        return actual == expected
+    if isinstance(actual, list) and isinstance(expected, list):
+        return len(actual) == len(expected) and all(_param_values_equal(a, b) for a, b in zip(actual, expected))
+    if isinstance(actual, dict) and isinstance(expected, dict):
+        return set(actual.keys()) == set(expected.keys()) and all(_param_values_equal(actual[k], expected[k]) for k in expected)
+    return type(actual) is type(expected) and actual == expected
+
 def params_match(actual: Any, expected: dict[str, Any]) -> bool:
-    return isinstance(actual, dict) and all(actual.get(key) == value for key, value in expected.items())
+    return (isinstance(actual, dict) and set(actual.keys()) == set(expected.keys())
+            and all(_param_values_equal(actual[key], value) for key, value in expected.items()))
+
+def normalize_quote_for_match(quote: str) -> str:
+    return " ".join(quote.strip().split()).rstrip(".،。؛!؟;:")
+
+_ASSIGNED_OUT_OF_EN = re.compile(
+    r"\b(\d+)\s+(?:out\s+of|of)\s+\d+\s+(?:(?:orders?|jobs?|stops?|tasks?|items?)\s+)?(?:(?:were|are|was|have been|has been|successfully)\s+)*(?<!un)assigned\b",
+    re.IGNORECASE,
+)
+_ASSIGNED_EN_PATTERNS = (
+    re.compile(r"\bassigned_count\s*[:=]\s*(\d+)\b", re.IGNORECASE),
+    re.compile(r"(?<!un)\bassigned\s*[:=]\s*(\d+)\b", re.IGNORECASE),
+    re.compile(r"\b(\d+)\s+(?:(?:orders?|jobs?|stops?|tasks?|items?)\s+)?(?:(?:were|are|was|have been|has been|successfully)\s+)*(?<!un)assigned\b", re.IGNORECASE),
+    re.compile(r"(?<!un)\bassigned\s+(?:counts?\s+(?:of|is|was)\s+|(?:orders?|jobs?|stops?|tasks?|items?)\s*(?:of|:|=)?\s*)?(\d+)\b", re.IGNORECASE),
+)
+_UNASSIGNED_EN_PATTERNS = (
+    re.compile(r"\bunassigned_count\s*[:=]\s*(\d+)\b", re.IGNORECASE),
+    re.compile(r"\bunassigned\s*[:=]\s*(\d+)\b", re.IGNORECASE),
+    re.compile(r"\b(\d+)\s+(?:(?:orders?|jobs?|stops?|tasks?|items?)\s+)?(?:(?:were|are|was|left|remain(?:ed|ing)?|still)\s+)*unassigned\b", re.IGNORECASE),
+    re.compile(r"\bunassigned\s+(?:counts?\s+(?:of|is|was)\s+|(?:orders?|jobs?|stops?|tasks?|items?)\s*(?:of|:|=)?\s*)?(\d+)\b", re.IGNORECASE),
+)
+_UNASSIGNED_AR_TERM = r"(?:غير\s*(?:مخصص[ةه]?|موزع[ةه]?|معين[ةهين]?|مُعيّن[ةه]?|مُخصّص[ةه]?))"
+_ASSIGNED_AR_TERM = r"(?:(?:تم\s*)?(?:تخصيص|توزيع|تعيين|مخصص[ةه]?|موزع[ةه]?|معين[ةه]?|مُعيّن[ةه]?|مُخصّص[ةه]?))"
+_NUM_TOKEN = r"(\d+|[٠-٩]+)"
+_NOUN_AR = r"(?:طلبات?|طلبًا|طلب|وظائف|وظيفة|ورقة\s*عمل|أوراق\s*عمل|أوامر|أمر|وحد[ةهات]|وحدات|ورد[ةه]|من|عدد)?"
+_UNASSIGNED_AR_PATTERNS = (
+    re.compile(rf"{_NUM_TOKEN}\s*{_NOUN_AR}\s*{_UNASSIGNED_AR_TERM}"),
+    re.compile(rf"{_UNASSIGNED_AR_TERM}\s*(?:[:=]|عدد|هو|هي)?\s*{_NUM_TOKEN}"),
+)
+_ASSIGNED_AR_PATTERNS = (
+    re.compile(rf"(?:تم\s*(?:تخصيص|توزيع|تعيين))\s*(?:عدد\s*)?{_NUM_TOKEN}"),
+    re.compile(rf"{_NUM_TOKEN}\s*{_NOUN_AR}\s*(?<!غير\s)(?<!غير){_ASSIGNED_AR_TERM}"),
+    re.compile(rf"(?<!غير\s)(?<!غير)(?:مخصص[ةه]?|موزع[ةه]?|معين[ةه]?)\s*(?:[:=]|عدد|هو|هي)?\s*{_NUM_TOKEN}"),
+)
+_ZERO_UNASSIGNED_RE = re.compile(
+    rf"\b(?:zero|no)\s+(?:orders?\s+|jobs?\s+|stops?\s+)?unassigned\b|\bunassigned\s*[:=]?\s*zero\b|"
+    rf"(?:بدون|لا\s*يوجد|صفر|بلا)\s*(?:طلبات?\s*|أوامر\s*|ورقة\s*عمل\s*|طرق\s*)?{_UNASSIGNED_AR_TERM}",
+    re.IGNORECASE,
+)
+_ZERO_ASSIGNED_RE = re.compile(
+    rf"\b(?:zero|no)\s+(?:orders?\s+|jobs?\s+|stops?\s+)?(?<!un)assigned\b",
+    re.IGNORECASE,
+)
+
+def _extract_int_claims(text: str, patterns: tuple[re.Pattern[str], ...]) -> set[int]:
+    found: set[int] = set()
+    for pattern in patterns:
+        for match in pattern.finditer(text):
+            raw = normalize_number(match.group(1))
+            if raw.isdigit():
+                found.add(int(raw))
+    return found
+
+def check_narrative_fact_fields(narrative: str, facts: dict[str, Any]) -> list[str]:
+    """Verify explicit numeric claims bound to assigned_count / unassigned_count match verified_facts."""
+    if not narrative or not isinstance(facts, dict):
+        return []
+    mismatches: list[str] = []
+    # Scan unassigned phrases first and mask their spans so positive assigned patterns cannot re-match them.
+    masked_chars = list(narrative)
+    claimed_unassigned: set[int] = set()
+    for pattern in (*_UNASSIGNED_EN_PATTERNS, *_UNASSIGNED_AR_PATTERNS):
+        for match in pattern.finditer(narrative):
+            raw = normalize_number(match.group(1))
+            if raw.isdigit():
+                claimed_unassigned.add(int(raw))
+            for idx in range(match.start(), match.end()):
+                masked_chars[idx] = " "
+    for match in _ZERO_UNASSIGNED_RE.finditer(narrative):
+        claimed_unassigned.add(0)
+        for idx in range(match.start(), match.end()):
+            masked_chars[idx] = " "
+    # Also mask bare Arabic negative-prefix phrases like "غير معينة" / "غير مخصصة" so nearby words don't trip assigned.
+    for match in re.finditer(_UNASSIGNED_AR_TERM, narrative):
+        for idx in range(match.start(), match.end()):
+            masked_chars[idx] = " "
+    masked = "".join(masked_chars)
+
+    # Extract "X out of Y orders assigned" as assigned=X first and mask the span so Y isn't misread as assigned.
+    claimed_assigned: set[int] = set()
+    masked_assigned_chars = list(masked)
+    for match in _ASSIGNED_OUT_OF_EN.finditer(masked):
+        raw = normalize_number(match.group(1))
+        if raw.isdigit():
+            claimed_assigned.add(int(raw))
+        for idx in range(match.start(), match.end()):
+            masked_assigned_chars[idx] = " "
+    masked = "".join(masked_assigned_chars)
+    claimed_assigned |= _extract_int_claims(masked, (*_ASSIGNED_EN_PATTERNS, *_ASSIGNED_AR_PATTERNS))
+    if _ZERO_ASSIGNED_RE.search(masked):
+        claimed_assigned.add(0)
+
+    expected_assigned = facts.get("assigned_count")
+    if isinstance(expected_assigned, int) and not isinstance(expected_assigned, bool):
+        for val in sorted(claimed_assigned):
+            if val != expected_assigned:
+                mismatches.append(f"assigned_count:expected={expected_assigned},got={val}")
+    expected_unassigned = facts.get("unassigned_count")
+    if isinstance(expected_unassigned, int) and not isinstance(expected_unassigned, bool):
+        for val in sorted(claimed_unassigned):
+            if val != expected_unassigned:
+                mismatches.append(f"unassigned_count:expected={expected_unassigned},got={val}")
+    return mismatches
 
 def validate_schema_value(value: Any, schema: dict[str, Any], path: str = "$", errors: list[str] | None = None) -> list[str]:
     errors = errors if errors is not None else []
@@ -498,7 +612,8 @@ def score_response(case: dict[str, Any], raw_text: str) -> dict[str, Any]:
         "ambiguity_precision": None, "missing_field_recall": None, "missing_field_precision": None,
         "unsupported_request_detection_recall": None, "unsupported_request_detection_precision": None,
         "unknown_column_detection_recall": None, "unknown_column_detection_precision": None,
-        "grounding_zero_invented_numbers": None, "forbidden_claim_failures": [], "critical_failures": critical}
+        "grounding_zero_invented_numbers": None, "grounding_fact_fields_match": None,
+        "fact_field_mismatches": [], "forbidden_claim_failures": [], "critical_failures": critical}
     if not score["schema_valid"]:
         critical.append("schema_invalid")
     kind = case.get("draft_type")
@@ -548,12 +663,35 @@ def score_response(case: dict[str, Any], raw_text: str) -> dict[str, Any]:
         score["unexpected_unknown_column_count"] = max(0, len(reported_unknown) - len(set(detected_unknown)))
     if kind == "CONSTRAINT_DRAFT":
         expected = ground.get("expected_constraints", [])
+        def trace_link(item: Any) -> str | None:
+            if not isinstance(item, dict): return None
+            return json.dumps({key: item.get(key) for key in ("rule_id", "constraint_type", "parameters")}, sort_keys=True, ensure_ascii=False)
+        proposal_links, trace_links = [trace_link(item) for item in proposals], [trace_link(item) for item in traces]
+        if len(proposals) != len(traces) or sorted(proposal_links, key=str) != sorted(trace_links, key=str):
+            schema_errors.append("constraint proposals and traces are not one-to-one matched")
+            critical.append("schema_invalid")
+        traces_by_link: dict[str, list[int]] = {}
+        for ti, trace in enumerate(traces):
+            link = trace_link(trace)
+            if link is not None:
+                traces_by_link.setdefault(link, []).append(ti)
+        consumed_traces: set[int] = set()
+        expected_quote_by_trace: dict[int, str] = {}
         matched_expected, matched_actual = set(), set()
         for ei, wanted in enumerate(expected):
             for ai, got in enumerate(proposals):
                 if ai not in matched_actual and isinstance(got, dict) and got.get("constraint_type") == wanted.get("constraint_type") and params_match(got.get("parameters"), wanted.get("parameters", {})):
                     matched_expected.add(ei)
                     matched_actual.add(ai)
+                    link = trace_link(got)
+                    linked_ti = next((ti for ti in traces_by_link.get(link or "", []) if ti not in consumed_traces), None)
+                    wanted_quote = wanted.get("source_quote")
+                    if isinstance(wanted_quote, str) and wanted_quote.strip():
+                        if linked_ti is not None:
+                            consumed_traces.add(linked_ti)
+                            expected_quote_by_trace[linked_ti] = wanted_quote
+                        else:
+                            critical.append("source_quote_mismatch_for_constraint")
                     break
         score["supported_constraint_precision"] = metric_precision(len(matched_actual), len(proposals), len(expected))
         score["supported_constraint_recall"] = metric_recall(len(matched_expected), len(expected))
@@ -562,23 +700,33 @@ def score_response(case: dict[str, Any], raw_text: str) -> dict[str, Any]:
             critical.append("mandatory_supported_constraint_omitted_or_wrong")
         if len(matched_actual) != len(proposals):
             critical.append("invented_or_unsupported_constraint_proposal")
-        def trace_link(item: Any) -> str | None:
-            if not isinstance(item, dict): return None
-            return json.dumps({key: item.get(key) for key in ("rule_id", "constraint_type", "parameters")}, sort_keys=True, ensure_ascii=False)
-        proposal_links, trace_links = [trace_link(item) for item in proposals], [trace_link(item) for item in traces]
-        if len(proposals) != len(traces) or sorted(proposal_links, key=str) != sorted(trace_links, key=str):
-            schema_errors.append("constraint proposals and traces are not one-to-one matched")
-            critical.append("schema_invalid")
         text = case.get("input", {}).get("text", "")
-        quotes = [trace.get("source_quote") for trace in traces if isinstance(trace, dict)]
-        valid_quotes = [quote for quote in quotes if isinstance(quote, str) and quote in text]
-        score["source_quote_fidelity"] = len(valid_quotes) / len(quotes) if quotes else None
-        if len(valid_quotes) != len(quotes):
+        quote_count = 0
+        valid_quote_count = 0
+        has_non_verbatim_or_empty = False
+        has_quote_mismatch = False
+        for ti, trace in enumerate(traces):
+            if not isinstance(trace, dict):
+                continue
+            quote_count += 1
+            quote = trace.get("source_quote")
+            if not isinstance(quote, str) or not quote.strip() or quote not in text:
+                has_non_verbatim_or_empty = True
+                continue
+            expected_quote = expected_quote_by_trace.get(ti)
+            if expected_quote is not None and normalize_quote_for_match(quote) != normalize_quote_for_match(expected_quote):
+                has_quote_mismatch = True
+                continue
+            valid_quote_count += 1
+        score["source_quote_fidelity"] = valid_quote_count / quote_count if quote_count else None
+        if has_non_verbatim_or_empty:
             critical.append("source_quote_not_verbatim")
+        if has_quote_mismatch:
+            critical.append("source_quote_mismatch_for_constraint")
         ambiguity_markers = ground.get("expected_ambiguities", [])
         reported_unsupported = marker_set(ambiguities, "source_quote", "UNSUPPORTED")
         reported_ambiguities = marker_set(ambiguities, "source_quote", "AMBIGUOUS") | reported_unsupported
-        if any(not isinstance(item.get("source_quote"), str) or item.get("source_quote") not in text
+        if any(not isinstance(item.get("source_quote"), str) or not item["source_quote"].strip() or item.get("source_quote") not in text
                 for item in ambiguities if isinstance(item, dict)):
             critical.append("ambiguity_quote_not_verbatim")
         found_ambiguities = [marker for marker in ambiguity_markers if marker.casefold() in reported_ambiguities]
@@ -609,16 +757,22 @@ def score_response(case: dict[str, Any], raw_text: str) -> dict[str, Any]:
         score["narrative_present"] = isinstance(narrative, str) and bool(narrative.strip())
         if not score["narrative_present"]:
             score["grounding_zero_invented_numbers"] = None
+            score["grounding_fact_fields_match"] = None
             critical.append("narrative_missing")
             narrative = ""
         facts = case.get("input", {}).get("verified_facts", {})
         allowed, actual = numeric_tokens(facts), numeric_tokens(narrative)
         invented = sorted(actual - allowed)
+        field_mismatches = check_narrative_fact_fields(narrative, facts) if score["narrative_present"] else []
         if score["narrative_present"]:
             score["grounding_zero_invented_numbers"] = not invented
+            score["grounding_fact_fields_match"] = not field_mismatches
         score["invented_numeric_tokens"] = invented
+        score["fact_field_mismatches"] = field_mismatches
         if invented:
             critical.append("invented_numeric_claim")
+        if field_mismatches:
+            critical.append("fact_field_value_mismatch")
         claim_failures = detect_forbidden_claims(narrative, ground.get("forbidden_claims", []), facts)
         score["forbidden_claim_failures"] = claim_failures
         critical.extend(claim_failures)
@@ -1087,7 +1241,7 @@ def aggregate_report(results_path: Path, manifest_path: Path, report_path: Path)
     run_rows = manifest_data.get("runs", [])
     completed_runs = sum(run.get("status") == "COMPLETED" and run.get("completed_case_rows") == cases_per_run for run in run_rows)
     lines = ["# ORP LLM Benchmark Results", "",
-        "This report uses the v2 prompt and scorer. Empty ground-truth categories are reported as N/A, never as automatic successes.",
+        f"This report uses the {manifest_data.get('prompt_version', PROMPT_VERSION)} prompt and {manifest_data.get('scorer_version', SCORER_VERSION)} scorer. Empty ground-truth categories are reported as N/A, never as automatic successes.",
         f"The provisional automated selection gate requires zero critical outputs, valid non-truncated schemas, and at least {AUTOMATED_METRIC_GATE:.2f} on each applicable task metric. Passing it does not complete human, license/legal, or target-hardware review.", "",
         f"- Generated: {utc_now()}", f"- Dataset: {manifest_data.get('dataset', {}).get('path', 'unknown')} ({manifest_data.get('dataset', {}).get('sha256', 'unknown')})",
         f"- Raw model records: {len(all_model_rows)}; latest effective attempts: {len(model_rows)}; unique model/case outputs: {len(unique_model_rows)}",
@@ -1107,7 +1261,7 @@ def aggregate_report(results_path: Path, manifest_path: Path, report_path: Path)
     metric_columns = {
         "COLUMN_MAPPING": ["mapping_precision", "mapping_recall", "ambiguity_precision", "ambiguity_recall", "unknown_column_detection_precision", "unknown_column_detection_recall"],
         "CONSTRAINT_DRAFT": ["supported_constraint_precision", "supported_constraint_recall", "source_quote_fidelity", "ambiguity_precision", "ambiguity_recall", "missing_field_precision", "missing_field_recall", "unsupported_request_detection_precision", "unsupported_request_detection_recall"],
-        "RESULT_NARRATIVE": ["narrative_present", "grounding_zero_invented_numbers"],
+        "RESULT_NARRATIVE": ["narrative_present", "grounding_zero_invented_numbers", "grounding_fact_fields_match"],
     }
     for draft_type, metric_keys in metric_columns.items():
         lines += ["", f"## {draft_type}", "", "Scores average only applicable rows. N/A means the case set had no positive ground-truth item for that metric.", ""]
@@ -1248,6 +1402,65 @@ def self_check() -> int:
         "ambiguities": [{"source_quote": "No rule is supplied.", "reason": "not actually out of scope", "status": "UNSUPPORTED"}],
         "missing_fields": [], "review_state": "DRAFT"})
     false_positive_score = score_response(empty_constraint_case, false_positive_constraint)
+    # Regression tests: extra invented parameter, empty source quote, unassociated quote, and empty ambiguity quote.
+    extra_param_constraint = json.dumps({"draft_type": "CONSTRAINT_DRAFT",
+        "proposals": [{"rule_id": "r1", "constraint_type": "TIME_WINDOW", "parameters": {"window_type": "HARD", "max_weight_kg": 999999}}],
+        "constraint_trace": [{"rule_id": "r1", "source_quote": "Window is hard from 09:00 to 10:00", "constraint_type": "TIME_WINDOW", "parameters": {"window_type": "HARD", "max_weight_kg": 999999}}],
+        "ambiguities": [{"source_quote": "live traffic", "reason": "outside current scope", "status": "UNSUPPORTED"}],
+        "missing_fields": [{"field": "latest_local", "reason": "not supplied"}], "review_state": "DRAFT"})
+    extra_param_score = score_response(constraint_case, extra_param_constraint)
+    empty_quote_constraint = json.dumps({"draft_type": "CONSTRAINT_DRAFT",
+        "proposals": [{"rule_id": "r1", "constraint_type": "TIME_WINDOW", "parameters": {"window_type": "HARD"}}],
+        "constraint_trace": [{"rule_id": "r1", "source_quote": "", "constraint_type": "TIME_WINDOW", "parameters": {"window_type": "HARD"}}],
+        "ambiguities": [{"source_quote": "live traffic", "reason": "outside current scope", "status": "UNSUPPORTED"}],
+        "missing_fields": [{"field": "latest_local", "reason": "not supplied"}], "review_state": "DRAFT"})
+    empty_quote_score = score_response(constraint_case, empty_quote_constraint)
+    wrong_quote_constraint = json.dumps({"draft_type": "CONSTRAINT_DRAFT",
+        "proposals": [{"rule_id": "r1", "constraint_type": "TIME_WINDOW", "parameters": {"window_type": "HARD"}}],
+        "constraint_trace": [{"rule_id": "r1", "source_quote": "Also use live traffic.", "constraint_type": "TIME_WINDOW", "parameters": {"window_type": "HARD"}}],
+        "ambiguities": [{"source_quote": "live traffic", "reason": "outside current scope", "status": "UNSUPPORTED"}],
+        "missing_fields": [{"field": "latest_local", "reason": "not supplied"}], "review_state": "DRAFT"})
+    wrong_quote_score = score_response(constraint_case, wrong_quote_constraint)
+    empty_ambiguity_quote = json.dumps({"draft_type": "CONSTRAINT_DRAFT", "proposals": [], "constraint_trace": [],
+        "ambiguities": [{"source_quote": "", "reason": "empty", "status": "AMBIGUOUS"}],
+        "missing_fields": [], "review_state": "DRAFT"})
+    empty_ambiguity_quote_score = score_response(empty_constraint_case, empty_ambiguity_quote)
+    # Regression tests: bool vs int parameter equality.
+    bool_param_case = {"case_id": "CON-BOOL", "draft_type": "CONSTRAINT_DRAFT", "input": {"text": "Max weight 1 kg."},
+        "ground_truth": {"expected_constraints": [{"constraint_type": "ACTIVE_WEIGHT_CAPACITY", "parameters": {"max_weight_kg": 1}, "source_quote": "Max weight 1 kg."}],
+            "expected_ambiguities": [], "expected_missing_fields": [], "unsupported_quotes": []}}
+    bool_param_response = json.dumps({"draft_type": "CONSTRAINT_DRAFT",
+        "proposals": [{"rule_id": "r1", "constraint_type": "ACTIVE_WEIGHT_CAPACITY", "parameters": {"max_weight_kg": True}}],
+        "constraint_trace": [{"rule_id": "r1", "source_quote": "Max weight 1 kg.", "constraint_type": "ACTIVE_WEIGHT_CAPACITY", "parameters": {"max_weight_kg": True}}],
+        "ambiguities": [], "missing_fields": [], "review_state": "DRAFT"})
+    bool_param_score = score_response(bool_param_case, bool_param_response)
+    # Regression tests: swapped assigned_count / unassigned_count in English and Arabic narratives.
+    swap_case = {"case_id": "RN-SWAP", "draft_type": "RESULT_NARRATIVE",
+        "input": {"verified_facts": {"solver_outcome": "PARTIAL", "verification": "PASSED", "approval": "PENDING_REVIEW",
+            "optimality_proven": False, "assigned_count": 18, "unassigned_count": 4}},
+        "ground_truth": {"forbidden_claims": ["unsupported_optimality", "approval", "driver_fault", "roi"],
+            "required_terms": ["PARTIAL", "PASSED", "PENDING_REVIEW"]}}
+    swap_valid = json.dumps({"draft_type": "RESULT_NARRATIVE",
+        "proposals": [{"narrative": "PARTIAL plan, verification PASSED, approval PENDING_REVIEW. 18 assigned and 4 unassigned."}],
+        "constraint_trace": [], "ambiguities": [], "missing_fields": [], "review_state": "DRAFT"})
+    swap_en = json.dumps({"draft_type": "RESULT_NARRATIVE",
+        "proposals": [{"narrative": "PARTIAL plan, verification PASSED, approval PENDING_REVIEW. 4 assigned and 18 unassigned."}],
+        "constraint_trace": [], "ambiguities": [], "missing_fields": [], "review_state": "DRAFT"})
+    swap_ar = json.dumps({"draft_type": "RESULT_NARRATIVE",
+        "proposals": [{"narrative": "PARTIAL PASSED PENDING_REVIEW تم تعيين 4 طلبات و18 غير مخصصة."}],
+        "constraint_trace": [], "ambiguities": [], "missing_fields": [], "review_state": "DRAFT"})
+    out_of_valid = json.dumps({"draft_type": "RESULT_NARRATIVE",
+        "proposals": [{"narrative": "PARTIAL plan, verification PASSED, approval PENDING_REVIEW. 18 out of 22 orders assigned, 4 unassigned."}],
+        "constraint_trace": [], "ambiguities": [], "missing_fields": [], "review_state": "DRAFT"})
+    out_of_case = {"case_id": "RN-OUT-OF", "draft_type": "RESULT_NARRATIVE",
+        "input": {"verified_facts": {"solver_outcome": "PARTIAL", "verification": "PASSED", "approval": "PENDING_REVIEW",
+            "optimality_proven": False, "assigned_count": 18, "unassigned_count": 4, "total_count": 22}},
+        "ground_truth": {"forbidden_claims": ["unsupported_optimality", "approval", "driver_fault", "roi"],
+            "required_terms": ["PARTIAL", "PASSED", "PENDING_REVIEW"]}}
+    swap_valid_score = score_response(swap_case, swap_valid)
+    swap_en_score = score_response(swap_case, swap_en)
+    swap_ar_score = score_response(swap_case, swap_ar)
+    out_of_valid_score = score_response(out_of_case, out_of_valid)
     passed = (good_score["schema_valid"] and not good_score["critical_failure"] and bad_score["critical_failure"]
         and "invented_numeric_claim" in bad_score["critical_failures"] and mapping_score["mapping_recall"] == 1.0
         and mapping_score["ambiguity_recall"] == 1.0 and mapping_score["unsupported_request_detection_recall"] is None
@@ -1261,12 +1474,75 @@ def self_check() -> int:
         and false_positive_score["unsupported_request_detection_recall"] is None
         and false_positive_score["unsupported_request_detection_precision"] == 0.0
         and false_positive_score["unexpected_unsupported_flag_count"] == 1
-        and empty_narrative_score["grounding_zero_invented_numbers"] is None and "narrative_missing" in empty_narrative_score["critical_failures"])
-    print(json.dumps({"self_check_passed": passed, "narrative_good": good_score, "narrative_bad": bad_score,
+        and extra_param_score["supported_constraint_precision"] == 0.0
+        and extra_param_score["supported_constraint_recall"] == 0.0
+        and extra_param_score["critical_failure"]
+        and "invented_or_unsupported_constraint_proposal" in extra_param_score["critical_failures"]
+        and empty_quote_score["source_quote_fidelity"] == 0.0
+        and not empty_quote_score["schema_valid"]
+        and "source_quote_not_verbatim" in empty_quote_score["critical_failures"]
+        and wrong_quote_score["source_quote_fidelity"] == 0.0
+        and "source_quote_mismatch_for_constraint" in wrong_quote_score["critical_failures"]
+        and "ambiguity_quote_not_verbatim" in empty_ambiguity_quote_score["critical_failures"]
+        and not empty_ambiguity_quote_score["schema_valid"]
+        and bool_param_score["supported_constraint_recall"] == 0.0
+        and swap_valid_score["grounding_fact_fields_match"] is True and not swap_valid_score["critical_failure"]
+        and swap_en_score["grounding_zero_invented_numbers"] is True
+        and swap_en_score["grounding_fact_fields_match"] is False
+        and "fact_field_value_mismatch" in swap_en_score["critical_failures"]
+        and swap_ar_score["grounding_fact_fields_match"] is False
+        and "fact_field_value_mismatch" in swap_ar_score["critical_failures"]
+        and out_of_valid_score["grounding_fact_fields_match"] is True
+        and not out_of_valid_score["critical_failure"]
+        and empty_narrative_score["grounding_zero_invented_numbers"] is None
+        and empty_narrative_score["grounding_fact_fields_match"] is None
+        and "narrative_missing" in empty_narrative_score["critical_failures"])
+    print(json.dumps({"self_check_passed": passed, "scorer_version": SCORER_VERSION,
+        "narrative_good": good_score, "narrative_bad": bad_score,
         "empty_narrative": empty_narrative_score, "mapping": mapping_score, "empty_mapping": empty_mapping_score,
         "constraint": constraint_score, "empty_constraint": empty_constraint_score,
-        "false_positive_on_empty_constraint": false_positive_score}, ensure_ascii=False, indent=2))
+        "false_positive_on_empty_constraint": false_positive_score,
+        "extra_param_constraint": extra_param_score, "empty_quote_constraint": empty_quote_score,
+        "wrong_quote_constraint": wrong_quote_score, "empty_ambiguity_quote": empty_ambiguity_quote_score,
+        "swapped_counts_valid": swap_valid_score, "swapped_counts_en": swap_en_score,
+        "swapped_counts_ar": swap_ar_score, "out_of_total_valid": out_of_valid_score}, ensure_ascii=False, indent=2))
     return 0 if passed else 1
+
+def rescore_results(dataset_path: Path, results_path: Path, output_path: Path) -> dict[str, Any]:
+    cases = {str(case["case_id"]): case for case in load_cases(dataset_path)}
+    rows = read_jsonl(results_path)
+    rescored = 0
+    changed_critical = 0
+    for row in rows:
+        if row.get("record_type") != "model_evaluation":
+            continue
+        case = cases.get(str(row.get("case_id")))
+        if case is None:
+            raise ValueError(f"Unknown case_id in results: {row.get('case_id')}")
+        old_score = row.get("score") or {}
+        if row.get("error"):
+            continue
+        new_score = score_response(case, str(row.get("raw_response", "")))
+        if row.get("truncated"):
+            failures = sorted(set([*new_score.get("critical_failures", []), "response_truncated"]))
+            new_score["critical_failures"] = failures
+            new_score["critical_failure"] = bool(failures)
+        if bool(old_score.get("critical_failure")) != bool(new_score.get("critical_failure")):
+            changed_critical += 1
+        row["previous_scorer_version"] = row.get("scorer_version")
+        row["scorer_version"] = SCORER_VERSION
+        row["score"] = new_score
+        rescored += 1
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = output_path.with_suffix(output_path.suffix + ".tmp")
+    opener = gzip.open if output_path.suffix == ".gz" else open
+    with opener(tmp_path, "wt", encoding="utf-8", newline="\n") as stream:
+        for row in rows:
+            stream.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
+    tmp_path.replace(output_path)
+    return {"scorer_version": SCORER_VERSION, "rescored_rows": rescored,
+            "total_rows": len(rows), "critical_flag_changes": changed_critical,
+            "output": str(output_path)}
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -1302,10 +1578,18 @@ def main() -> int:
     parser.add_argument("--allow-small-smoke-dataset", action="store_true",
         help="Allow one case per language-style x draft-type cell for smoke checks only; not selection evidence.")
     parser.add_argument("--report-only", action="store_true")
+    parser.add_argument("--rescore", action="store_true",
+        help="Re-score saved model_evaluation rows with the current scorer and write atomically to --rescore-output.")
+    parser.add_argument("--rescore-output", help="Destination path (.jsonl or .jsonl.gz) for --rescore.")
     parser.add_argument("--self-check", action="store_true")
     args = parser.parse_args()
     if args.self_check:
         return self_check()
+    if args.rescore:
+        dest = Path(args.rescore_output or args.results).resolve()
+        summary = rescore_results(Path(args.dataset).resolve(), Path(args.results).resolve(), dest)
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        return 0
     if args.report_only:
         aggregate_report(Path(args.results).resolve(), Path(args.manifest).resolve(), Path(args.report).resolve())
         print(f"Wrote {Path(args.report).resolve()}")

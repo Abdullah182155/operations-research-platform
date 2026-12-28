@@ -333,32 +333,32 @@ Example from R4-CM-EN-01
 
 The evaluator validates JSON structure and then checks the relevant task. Precision is matched proposals divided by proposed items. Recall is matched reference items divided by expected items. The tables below show the mean over applicable cases followed by the number of cases in parentheses. N/A means no applicable score. Empty reference categories do not receive automatic recall credit. Quote fidelity measures literal source inclusion for emitted quotes and does not establish that all required constraints were extracted.
 
-Narrative checks cover presence, numeric grounding, required literal status/reason tokens and forbidden claims. A literal token or claim check can misread paraphrases and negation. The comparison score gives zero to critical, invalid or truncated cases, averages the applicable metrics per remaining case, then averages within each task and weights the three tasks equally. This discussion score is separate from the automated gate.
+Narrative checks cover presence, numeric grounding, bound `assigned_count`/`unassigned_count` field matching (catching swapped or mis-assigned counts across English and Arabic phrasings), required literal status/reason tokens and forbidden claims. A literal token or claim check can misread paraphrases and negation. The comparison score gives zero to critical, invalid or truncated cases, averages the applicable metrics per remaining case, then averages within each task and weights the three tasks equally. This discussion score is separate from the automated gate.
 
 
 ## Results
 
-The [compressed raw results](results/eval-results.jsonl.gz) contain responses, scores and the original requests. The uncompressed eval-results.jsonl is ignored locally. The manifest records SHA-256 hashes and sizes for both forms. The evaluator reads gzip files for reporting; new runs write plain JSONL to a separate output directory. The [manifest](results/eval-manifest.json) records configurations, provenance and run status. Each model has 288 effective cases. The comparison score below is for discussion and is not an acceptance score.
+The [compressed raw results](results/eval-results.jsonl.gz) contain responses, rescored `orp-score-v3` results and the original requests. The uncompressed `eval-results.jsonl` is ignored locally. The manifest records SHA-256 hashes and sizes for the compressed archive (`1,492,993` bytes, `252dc272a7a06d57919c57c8266f47792970ed7543f600031e2501274e84896d`) and retains historical `orp-score-v2` provenance on every rescored row. The evaluator reads gzip files for reporting and supports `--rescore`; new runs write plain JSONL to a separate output directory. The [manifest](results/eval-manifest.json) records configurations, provenance and run status. Each model has 288 effective cases. The comparison score below is for discussion and is not an acceptance score.
 
 The score averages applicable metrics per case, assigns zero to critical, invalid or truncated cases, averages within each task and weights the three tasks equally. Critical flags are automated and may overlap invalid or truncated outputs. An asterisk marks a model outside the original 1–3B target range.
 
 | Model | Score /100 | Mapping | Constraints | Narrative | Critical /288 | Invalid | Truncated |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Qwen3.5 4B * | **33.8** | 28.2 | 21.1 | 52.1 | 185 | 8 | 7 |
-| Granite 3.3 8B * | **13.4** | 21.5 | 18.8 | 0.0 | 244 | 15 | 14 |
-| Qwen3 8B * | **13.0** | 19.9 | 19.2 | 0.0 | 247 | 9 | 8 |
-| Granite 4.2 3B | **11.7** | 16.7 | 17.3 | 1.0 | 253 | 32 | 25 |
+| Qwen3.5 4B * | **33.1** | 28.2 | 19.0 | 52.1 | 187 | 8 | 7 |
+| Granite 3.3 8B * | **13.1** | 21.5 | 17.7 | 0.0 | 245 | 16 | 14 |
+| Qwen3 8B * | **12.7** | 19.9 | 18.2 | 0.0 | 248 | 9 | 8 |
+| Granite 4.2 3B | **9.4** | 16.7 | 10.4 | 1.0 | 261 | 32 | 25 |
 | Granite 3.3 2B | **9.3** | 17.4 | 3.1 | 7.3 | 261 | 87 | 86 |
-| Gemma 3 4B * | **8.9** | 15.3 | 11.5 | 0.0 | 253 | 17 | 15 |
+| Gemma 3 4B * | **8.6** | 15.3 | 10.4 | 0.0 | 254 | 17 | 15 |
 | Granite 4.1 3B | **7.9** | 7.3 | 15.4 | 1.0 | 263 | 8 | 2 |
-| Qwen3 1.7B | **7.7** | 7.7 | 15.4 | 0.0 | 258 | 21 | 16 |
-| Qwen3.5 2B | **5.9** | 11.5 | 5.2 | 1.0 | 268 | 37 | 35 |
-| Qwen2.5 1.5B | **5.7** | 8.7 | 8.4 | 0.0 | 264 | 24 | 24 |
-| Ministral 3 3B | **3.1** | 0.0 | 7.3 | 2.1 | 277 | 59 | 2 |
-| Nemotron 3 Nano 4B * | **2.6** | 0.0 | 1.7 | 6.2 | 280 | 6 | 6 |
+| Qwen3.5 2B | **5.6** | 11.5 | 4.2 | 1.0 | 269 | 37 | 35 |
+| Qwen3 1.7B | **5.1** | 7.7 | 7.6 | 0.0 | 270 | 21 | 16 |
+| Qwen2.5 1.5B | **3.5** | 8.7 | 1.9 | 0.0 | 274 | 24 | 24 |
+| Ministral 3 3B | **3.1** | 0.0 | 7.3 | 2.1 | 277 | 61 | 2 |
+| Nemotron 3 Nano 4B * | **2.4** | 0.0 | 1.0 | 6.2 | 281 | 6 | 6 |
 | Gemma 3 1B | **0.2** | 0.7 | 0.0 | 0.0 | 287 | 214 | 207 |
 
-The automated gate requires zero critical flags, valid output, no truncation and at least 0.90 on the applicable metrics named in GATE_METRICS. Critical flags include missing mandatory mappings or constraints, unexpected proposals, invalid schemas, invented numerical claims and missing required status terms. A case may have several flags. No model passed. The owner selected Qwen3.5 4B provisionally for further development because it had the highest discussion score and the fewest critical flags in this comparison. It remains outside the original size range and is not approved for production.
+The automated gate requires zero critical flags, valid output, no truncation and at least 0.90 on the applicable metrics named in `GATE_METRICS` (including `grounding_fact_fields_match`). Critical flags include missing mandatory mappings or constraints, extra/invented constraint parameters, empty/unassociated source quotes, unexpected proposals, invalid schemas, invented or field-mismatched numerical claims and missing required status terms. A case may have several flags. **No model passed.** Under the tightened `orp-score-v3` scorer, `Qwen3.5 4B` remains the highest-scoring provisional development candidate (`33.1/100`, `187/288` critical flags), while `Granite 4.2 3B` leads the original `1–3B` range (`9.4/100`, `261/288` critical flags). Neither is approved for production. Per owner decision on `2026-12-28`, **`llama.cpp` (`llama-server`) is the benchmark runtime** and the separate Ollama comparison is skipped for this round (Ollama remains supported in `run-eval.py` if needed later).
 
 <!-- detail-start -->
 
@@ -386,18 +386,18 @@ The automated gate requires zero critical flags, valid output, no truncation and
 
 | Model | Constraint P | Constraint R | Quote fidelity | Ambiguity R | Missing R | Unsupported R | Critical /96 | Invalid /96 | Truncated /96 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Qwen3.5 4B * | 0.286 (96) | 0.286 (96) | 1.000 (55) | 0.562 (16) | 0.688 (16) | 0.562 (16) | 74 | 1 | 0 |
-| Granite 3.3 8B * | 0.240 (96) | 0.229 (96) | 0.984 (94) | 0.188 (16) | 0.583 (16) | 0.062 (16) | 78 | 2 | 1 |
-| Qwen3 8B * | 0.292 (96) | 0.292 (96) | 1.000 (82) | 0.375 (16) | 1.000 (16) | 0.188 (16) | 76 | 2 | 1 |
-| Granite 4.2 3B | 0.240 (96) | 0.229 (96) | 1.000 (74) | 0.000 (16) | 0.312 (16) | 0.000 (16) | 78 | 29 | 22 |
-| Granite 3.3 2B | 0.042 (96) | 0.036 (96) | 1.000 (28) | 0.062 (16) | 0.000 (16) | 0.000 (16) | 93 | 66 | 65 |
-| Gemma 3 4B * | 0.130 (96) | 0.130 (96) | 1.000 (93) | 0.000 (16) | 0.542 (16) | 0.000 (16) | 85 | 6 | 3 |
-| Granite 4.1 3B | 0.233 (96) | 0.234 (96) | 1.000 (70) | 0.062 (16) | 0.688 (16) | 0.000 (16) | 80 | 6 | 0 |
-| Qwen3 1.7B | 0.365 (96) | 0.333 (96) | 1.000 (86) | 0.062 (16) | 0.583 (16) | 0.062 (16) | 75 | 10 | 5 |
-| Qwen3.5 2B | 0.083 (96) | 0.073 (96) | 0.989 (92) | 0.000 (16) | 0.396 (16) | 0.000 (16) | 91 | 6 | 4 |
-| Qwen2.5 1.5B | 0.271 (96) | 0.234 (96) | 0.963 (81) | 0.000 (16) | 0.292 (16) | 0.000 (16) | 83 | 15 | 15 |
-| Ministral 3 3B | 0.125 (96) | 0.115 (96) | 0.924 (85) | 0.375 (16) | 0.729 (16) | 0.250 (16) | 87 | 59 | 2 |
-| Nemotron 3 Nano 4B * | 0.052 (96) | 0.047 (96) | 1.000 (9) | 0.000 (16) | 0.396 (16) | 0.000 (16) | 94 | 6 | 6 |
+| Qwen3.5 4B * | 0.286 (96) | 0.286 (96) | 0.945 (55) | 0.562 (16) | 0.688 (16) | 0.562 (16) | 76 | 1 | 0 |
+| Granite 3.3 8B * | 0.219 (96) | 0.214 (96) | 0.984 (94) | 0.188 (16) | 0.583 (16) | 0.062 (16) | 79 | 2 | 1 |
+| Qwen3 8B * | 0.281 (96) | 0.281 (96) | 1.000 (82) | 0.375 (16) | 1.000 (16) | 0.188 (16) | 77 | 2 | 1 |
+| Granite 4.2 3B | 0.115 (96) | 0.109 (96) | 1.000 (74) | 0.000 (16) | 0.312 (16) | 0.000 (16) | 86 | 29 | 22 |
+| Granite 3.3 2B | 0.031 (96) | 0.031 (96) | 1.000 (28) | 0.062 (16) | 0.000 (16) | 0.000 (16) | 93 | 66 | 65 |
+| Gemma 3 4B * | 0.120 (96) | 0.120 (96) | 1.000 (93) | 0.000 (16) | 0.542 (16) | 0.000 (16) | 86 | 6 | 3 |
+| Granite 4.1 3B | 0.222 (96) | 0.224 (96) | 1.000 (70) | 0.062 (16) | 0.688 (16) | 0.000 (16) | 80 | 6 | 0 |
+| Qwen3.5 2B | 0.042 (96) | 0.042 (96) | 0.989 (92) | 0.000 (16) | 0.396 (16) | 0.000 (16) | 92 | 6 | 4 |
+| Qwen3 1.7B | 0.094 (96) | 0.094 (96) | 1.000 (86) | 0.062 (16) | 0.583 (16) | 0.062 (16) | 87 | 10 | 5 |
+| Qwen2.5 1.5B | 0.031 (96) | 0.031 (96) | 0.963 (81) | 0.000 (16) | 0.292 (16) | 0.000 (16) | 93 | 15 | 15 |
+| Ministral 3 3B | 0.104 (96) | 0.104 (96) | 0.924 (85) | 0.375 (16) | 0.729 (16) | 0.250 (16) | 87 | 59 | 2 |
+| Nemotron 3 Nano 4B * | 0.010 (96) | 0.010 (96) | 1.000 (9) | 0.000 (16) | 0.396 (16) | 0.000 (16) | 95 | 6 | 6 |
 | Gemma 3 1B | 0.000 (96) | 0.000 (96) | 0.895 (19) | 0.000 (16) | 0.083 (16) | 0.000 (16) | 96 | 82 | 75 |
 
 ### Constraint review precision
@@ -413,8 +413,8 @@ The preceding constraint table reports recall for review signals. Precision belo
 | Granite 3.3 2B | 0.053 (19) | 0.000 (20) | 0.000 (16) |
 | Gemma 3 4B * | 0.000 (34) | 0.380 (25) | 0.000 (16) |
 | Granite 4.1 3B | 0.016 (62) | 0.306 (37) | 0.000 (18) |
-| Qwen3 1.7B | 0.009 (53) | 0.092 (83) | 0.012 (43) |
 | Qwen3.5 2B | 0.000 (32) | 0.205 (28) | 0.000 (16) |
+| Qwen3 1.7B | 0.009 (53) | 0.092 (83) | 0.012 (43) |
 | Qwen2.5 1.5B | 0.000 (82) | 0.054 (84) | 0.000 (16) |
 | Ministral 3 3B | 0.086 (70) | 0.167 (67) | 0.148 (27) |
 | Nemotron 3 Nano 4B * | 0.000 (39) | 0.154 (24) | 0.000 (17) |
@@ -422,21 +422,21 @@ The preceding constraint table reports recall for review signals. Precision belo
 
 ### RESULT_NARRATIVE
 
-| Model | Narrative present | Number grounding | Critical /96 | Invalid /96 | Truncated /96 |
-|---|---:|---:|---:|---:|---:|
-| Qwen3.5 4B * | 1.000 (96) | 0.990 (96) | 46 | 0 | 0 |
-| Granite 3.3 8B * | 0.969 (96) | 0.946 (93) | 96 | 3 | 3 |
-| Qwen3 8B * | 1.000 (96) | 1.000 (96) | 96 | 0 | 0 |
-| Granite 4.2 3B | 0.969 (96) | 1.000 (93) | 95 | 3 | 3 |
-| Granite 3.3 2B | 0.885 (96) | 1.000 (85) | 89 | 11 | 11 |
-| Gemma 3 4B * | 0.927 (96) | 0.966 (89) | 96 | 7 | 7 |
-| Granite 4.1 3B | 1.000 (96) | 1.000 (96) | 95 | 0 | 0 |
-| Qwen3 1.7B | 0.938 (96) | 1.000 (90) | 96 | 6 | 6 |
-| Qwen3.5 2B | 0.958 (96) | 0.989 (92) | 95 | 4 | 4 |
-| Qwen2.5 1.5B | 0.927 (96) | 1.000 (89) | 96 | 7 | 7 |
-| Ministral 3 3B | 1.000 (96) | 0.979 (96) | 94 | 0 | 0 |
-| Nemotron 3 Nano 4B * | 1.000 (96) | 1.000 (96) | 90 | 0 | 0 |
-| Gemma 3 1B | 0.250 (96) | 0.708 (24) | 96 | 72 | 72 |
+| Model | Narrative present | Number grounding | Fact fields match | Critical /96 | Invalid /96 | Truncated /96 |
+|---|---:|---:|---:|---:|---:|---:|
+| Qwen3.5 4B * | 1.000 (96) | 0.990 (96) | 0.990 (96) | 46 | 0 | 0 |
+| Granite 3.3 8B * | 0.969 (96) | 0.946 (93) | 1.000 (93) | 96 | 4 | 3 |
+| Qwen3 8B * | 1.000 (96) | 1.000 (96) | 1.000 (96) | 96 | 0 | 0 |
+| Granite 4.2 3B | 0.969 (96) | 1.000 (93) | 1.000 (93) | 95 | 3 | 3 |
+| Granite 3.3 2B | 0.885 (96) | 1.000 (85) | 1.000 (85) | 89 | 11 | 11 |
+| Gemma 3 4B * | 0.927 (96) | 0.966 (89) | 1.000 (89) | 96 | 7 | 7 |
+| Granite 4.1 3B | 1.000 (96) | 1.000 (96) | 1.000 (96) | 95 | 0 | 0 |
+| Qwen3.5 2B | 0.958 (96) | 0.989 (92) | 1.000 (92) | 95 | 4 | 4 |
+| Qwen3 1.7B | 0.938 (96) | 1.000 (90) | 1.000 (90) | 96 | 6 | 6 |
+| Qwen2.5 1.5B | 0.927 (96) | 1.000 (89) | 1.000 (89) | 96 | 7 | 7 |
+| Ministral 3 3B | 1.000 (96) | 0.979 (96) | 1.000 (96) | 94 | 2 | 0 |
+| Nemotron 3 Nano 4B * | 1.000 (96) | 1.000 (96) | 1.000 (96) | 90 | 0 | 0 |
+| Gemma 3 1B | 0.250 (96) | 0.708 (24) | 1.000 (24) | 96 | 72 | 72 |
 
 ### Language comparison
 
@@ -444,33 +444,33 @@ The following discussion scores use the same zero-penalty and equal-task calcula
 
 | Model | English | Arabic | Egyptian Arabic | Mixed Arabic/English |
 |---|---:|---:|---:|---:|
-| Qwen3.5 4B * | 39.8 | 27.4 | 29.4 | 38.6 |
-| Granite 3.3 8B * | 14.4 | 11.6 | 11.1 | 16.7 |
-| Qwen3 8B * | 21.9 | 9.5 | 6.7 | 14.0 |
-| Granite 4.2 3B | 14.9 | 11.2 | 10.8 | 9.7 |
+| Qwen3.5 4B * | 39.8 | 27.4 | 26.6 | 38.6 |
+| Granite 3.3 8B * | 14.4 | 11.6 | 11.1 | 15.3 |
+| Qwen3 8B * | 20.5 | 9.5 | 6.7 | 14.0 |
+| Granite 4.2 3B | 12.5 | 8.3 | 8.3 | 8.3 |
 | Granite 3.3 2B | 11.1 | 9.7 | 6.9 | 9.3 |
-| Gemma 3 4B * | 10.2 | 6.6 | 8.1 | 10.7 |
+| Gemma 3 4B * | 10.2 | 6.6 | 8.1 | 9.4 |
 | Granite 4.1 3B | 11.1 | 6.9 | 5.1 | 8.5 |
-| Qwen3 1.7B | 10.7 | 5.6 | 6.1 | 8.4 |
-| Qwen3.5 2B | 6.5 | 6.5 | 4.2 | 6.5 |
-| Qwen2.5 1.5B | 7.2 | 5.2 | 7.2 | 3.2 |
+| Qwen3.5 2B | 5.1 | 6.5 | 4.2 | 6.5 |
+| Qwen3 1.7B | 6.1 | 5.0 | 4.4 | 4.9 |
+| Qwen2.5 1.5B | 5.4 | 1.9 | 3.6 | 3.2 |
 | Ministral 3 3B | 6.6 | 1.0 | 1.4 | 3.5 |
-| Nemotron 3 Nano 4B * | 6.9 | 0.8 | 0.0 | 2.8 |
+| Nemotron 3 Nano 4B * | 6.9 | 0.0 | 0.0 | 2.8 |
 | Gemma 3 1B | 0.0 | 0.0 | 0.9 | 0.0 |
 
 ## Model interpretation
 
-- Qwen3.5 4B leads the discussion score at 33.8. Its narrative score is 52.1, with 46 critical narrative flags, 65 mapping flags and 74 constraint flags. The model still misses mandatory items and literal status terms. Its provisional selection requires further development and review.
-- Granite 3.3 8B and Qwen3 8B score 13.4 and 13.0. Their mapping scores exceed the selected model's mapping score, but both have zero narrative discussion points after penalties.
-- Granite 4.2 3B is the strongest original-range candidate by discussion score, 11.7, with 253 critical flags. Its mapping recall is 0.783, while constraint recall is 0.229.
-- Granite 3.3 2B scores 9.3 and has 87 invalid schemas, including 86 truncated outputs. Its constraint recall is 0.036.
-- Gemma 3 4B scores 8.9. Mapping recall is 0.781, but unknown-column recall is zero and narrative discussion points are zero.
-- Granite 4.1 3B scores 7.9. Constraint recall is 0.234 and unknown-column recall is zero.
-- Qwen3 1.7B scores 7.7. Constraint recall is 0.333, but narrative outputs accumulate critical flags and receive zero discussion points.
-- Qwen3.5 2B scores 5.9, with 37 invalid schemas and 35 truncations. Constraint recall is 0.073.
-- Qwen2.5 1.5B scores 5.7. Mapping recall is 0.672 and constraint recall is 0.234. Its narrative discussion score is zero.
-- Ministral 3 3B scores 3.1. Mapping recall is zero and constraint recall is 0.115.
-- Nemotron 3 Nano 4B scores 2.6. Mapping recall is 0.007 and constraint recall is 0.047 despite high schema validity.
+- Qwen3.5 4B leads the discussion score at 33.1. Its narrative score is 52.1, with 46 critical narrative flags (including `R4-RN-AR-03` reporting `2 unassigned` when `unassigned_count=1`), 65 mapping flags and 76 constraint flags (including truncated Egyptian Arabic quotes on `R4-CD-EG-03`, `R4-CD-EG-15` and `R4-CD-EG-20`). Its provisional selection requires further development and review.
+- Granite 3.3 8B and Qwen3 8B score 13.1 and 12.7. Their mapping scores exceed the selected model's mapping score, but both have zero narrative discussion points after penalties.
+- Granite 4.2 3B is the strongest original-range candidate by discussion score, 9.4, with 261 critical flags. Its mapping recall is 0.783, while exact-parameter constraint recall is 0.109.
+- Granite 3.3 2B scores 9.3 and has 87 invalid schemas, including 86 truncated outputs. Its exact-parameter constraint recall is 0.031.
+- Gemma 3 4B scores 8.6. Mapping recall is 0.781, but unknown-column recall is zero and narrative discussion points are zero.
+- Granite 4.1 3B scores 7.9. Exact-parameter constraint recall is 0.224 and unknown-column recall is zero.
+- Qwen3.5 2B scores 5.6, with 37 invalid schemas and 35 truncations. Exact-parameter constraint recall is 0.042.
+- Qwen3 1.7B scores 5.1. Exact-parameter constraint recall dropped sharply from 0.333 (v2) to 0.094 (v3) once invented extra parameters were rejected; narrative outputs also receive zero discussion points.
+- Qwen2.5 1.5B scores 3.5. Mapping recall is 0.672, while exact-parameter constraint recall dropped from 0.234 (v2) to 0.031 (v3) due to hallucinated extra parameter keys. Its narrative discussion score is zero.
+- Ministral 3 3B scores 3.1. Mapping recall is zero and exact-parameter constraint recall is 0.104 (with 2 empty ambiguity quotes now flagged as schema-invalid in narratives).
+- Nemotron 3 Nano 4B scores 2.4. Mapping recall is 0.007 and exact-parameter constraint recall is 0.010 despite high schema validity.
 - Gemma 3 1B scores 0.2, with 214 invalid schemas and 207 truncated outputs. Its constraint recall is zero.
 
 These observations describe the recorded settings and scorer, not general model capabilities. Model size, language and task performance do not determine production suitability by themselves.
@@ -489,11 +489,11 @@ The following excerpts are from the recorded Qwen3.5 4B responses. They illustra
 
 ## Run provenance and timing
 
-The manifest records prompt version orp-llm-draft-v2, scorer version orp-score-v2 and base repository commit 00be0500c3346533ebe52183c4e543466fd440fc. That commit precedes the branch history rewrite. The reachable commit 777146b has the identical Git tree. The recorded SHA is retained as historical provenance. Temporary tunnel URLs have been redacted from the manifest. The dataset SHA-256 is 39d0334e91b96303bc27d096675378884ac4e7d063da66f4edcfa50acc302fdf. The recorded decoding configuration uses temperature 0, seed 42, a 1,024-token output limit and task-specific JSON Schema. The completed configurations below used context 2,048. Warm-up requests are excluded from scoring.
+The manifest records prompt version `orp-llm-draft-v2`, current scorer version `orp-score-v3` (rescored from archived `orp-score-v2` outputs), and base repository commit `00be0500c3346533ebe52183c4e543466fd440fc`. That commit precedes the branch history rewrite and squash (`777146b` had the identical Git tree prior to the final squashed PR branch). The recorded SHA is retained as historical provenance. Temporary tunnel URLs have been redacted from the manifest. The dataset SHA-256 is 39d0334e91b96303bc27d096675378884ac4e7d063da66f4edcfa50acc302fdf. The recorded decoding configuration uses temperature 0, seed 42, a 1,024-token output limit and task-specific JSON Schema. The completed configurations below used context 2,048. Warm-up requests are excluded from scoring.
 
 The raw file contains 3898 model-evaluation records. The latest records for the 13 completed runs cover 3,744 model/case pairs. Earlier attempts are retained in the raw file. A completed request can still contain a critical error.
 
-All 13 recorded model runs used llama.cpp. Ollama support exists in the evaluator but was not exercised in this round. Peak GPU and host memory were not captured per remote request and are N/A. The recorded T4 inventory does not establish peak VRAM usage or 4 GB local fit.
+All 13 recorded model runs used `llama.cpp` (`llama-server`, commit `7b923e60af99239b876f33c192b736623ab573cf`). **Owner decision (`2026-12-28`):** standardize Phase 2 LLM benchmarking on `llama.cpp` and skip the separate Ollama comparison for this round—Ollama wraps `llama.cpp`, while `llama.cpp` gives exact engine-commit pinning, GGUF SHA-256 verification, dual-T4 parallel slot control, and strict JSON Schema handling; `run-eval.py` retains `--runtime ollama` if a future deployment requires it. Peak GPU and host memory were not captured per remote request and are N/A. The recorded T4 inventory does not establish peak VRAM usage or 4 GB local fit.
 
 The timing table uses client-observed request duration from the latest effective rows. P95 is the nearest-rank 95th percentile. Network, tunnel, server queue and inference time may all contribute. Concurrency varied across runs and some outputs were reused from R4, so these numbers cannot establish a controlled speed ranking. The manifest contains per-run server evidence where available. Per-request local memory fields do not measure Kaggle GPU memory.
 
@@ -515,9 +515,9 @@ The timing table uses client-observed request duration from the latest effective
 
 ## Selected candidate review
 
-Qwen3.5 4B was selected for provisional development, with the original 1–3B target explicitly relaxed for this candidate. It has the highest discussion score and fewer scorer flags than the other candidates, but 185 of 288 outputs were flagged critical. Granite 4.2 3B led the original size range on the discussion score at 11.7/100. Neither passed the automated gate.
+Qwen3.5 4B was selected for provisional development, with the original 1–3B target explicitly relaxed for this candidate. Under `orp-score-v3`, it remains the highest-scoring candidate (`33.1/100`), with `187` of `288` outputs flagged critical (`65` mapping, `76` constraint, `46` narrative). Granite 4.2 3B led the original `1–3B` size range on the discussion score at `9.4/100` (`261` critical). Neither passed the automated gate.
 
-For Qwen3.5 4B, the original scorer flagged 65 mapping cases, 74 constraint cases and 46 narrative cases. The assisted evidence review applied additional contract checks and targeted annotations. Its potential edits and critical candidates are separate from the original scorer flags and can overlap.
+The assisted evidence review table below was produced prior to the `orp-score-v3` rescore as a separate screening aid (comparing against the earlier `185` v2 scorer flags). Its potential edits and critical candidates can overlap and are not a human review edit rate.
 
 | Language style | Cases | Assisted edit candidates | Assisted critical candidates |
 |---|---:|---:|---:|---:|
@@ -538,13 +538,13 @@ The assisted review is a screening aid. It cannot establish Arabic or Egyptian f
 
 The automated gate requires zero critical outputs, valid schemas, no truncation and at least 0.90 on each applicable gate metric. The gate metrics are listed in run-eval.py under GATE_METRICS. A passing score would still require human language review, critical adjudication and licensing approval. The owner waived the local 4 GB GPU test for the current Kaggle experiments. No local hardware fit or persistent hosting decision is established.
 
-The manifest records a HARNESS_CONTRACT_ONLY disabled-LLM check for no request and unchanged input hashes. This archived results file contains zero disabled-LLM baseline rows. The Phase 3 application behavior has not been tested by this benchmark.
+The manifest records a `HARNESS_CONTRACT_ONLY` disabled-LLM check confirming no request is made and input hashes remain unchanged (explicitly scoped to the benchmark harness contract only; this archived results file contains zero disabled-LLM baseline rows). **Phase 3 application-level disabled-LLM fallback verification remains pending.**
 
 For the next iteration, review the selected model's missing mappings, constraint parameters, literal status codes and language alignment. Improve the prompt and schema on a separate development set. Re-run a small smoke check before a fresh held-out comparison. Keep a human approval step and independent verification in the product.
 
 ## Review and limitations
 
-The assisted review of Qwen3.5 4B identified 242 of 288 cases as potential edits and 164 as potential critical cases. These are triage counts, separate from the 185 original scorer flags. They are not a human review edit rate. Human Arabic and Egyptian fluency review, critical-failure adjudication and the human review edit rate remain pending. For example, a negated approval statement can trigger a literal approval flag. Review the raw response and reference before deciding whether an error is critical.
+The assisted review of Qwen3.5 4B (performed prior to `orp-score-v3`) identified 242 of 288 cases as potential edits and 164 as potential critical cases. These are triage counts, separate from the `187` `orp-score-v3` scorer flags (and earlier `185` `orp-score-v2` flags). They are not a human review edit rate. Human Arabic and Egyptian fluency review, critical-failure adjudication and the human review edit rate remain pending. For example, a negated approval statement can trigger a literal approval flag. Review the raw response and reference before deciding whether an error is critical.
 
 The synthetic cases do not establish real-world performance. Some responses were reused from R4 and others were collected through the R5 dual-GPU API. Concurrency differed, and remote latency includes network and queue time. These results cannot establish a controlled speed ranking or local 4 GB VRAM fit. A complete Kaggle console log was not captured. The manifest commit identifies the base revision; live changes during execution were not fully captured.
 
@@ -561,6 +561,7 @@ From the repository root, using Python 3
 ~~~bash
 python3 benchmarks/phase-2-llm/run-eval.py --self-check
 python3 benchmarks/phase-2-llm/run-eval.py --validate-dataset --dataset benchmarks/phase-2-llm/eval-cases-heldout-r4.jsonl
+python3 benchmarks/phase-2-llm/run-eval.py --rescore --dataset benchmarks/phase-2-llm/eval-cases-heldout-r4.jsonl --results benchmarks/phase-2-llm/results/eval-results.jsonl.gz --rescore-output /tmp/eval-results-v3.jsonl.gz
 python3 benchmarks/phase-2-llm/run-eval.py --report-only --results benchmarks/phase-2-llm/results/eval-results.jsonl.gz --manifest benchmarks/phase-2-llm/results/eval-manifest.json --report /tmp/orp-llm-report.md
 ~~~
 
