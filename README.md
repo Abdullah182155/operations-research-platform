@@ -44,6 +44,7 @@ See [`docs/planning-reference.md`](docs/planning-reference.md) for the consolida
 
 ## Documentation Map
 
+- **Phase 2 Benchmark Reference (Consolidated Evidence & Structure):** [`docs/benchmark-reference.md`](docs/benchmark-reference.md)
 - **Phase 2 Planning Context (Default for Planning & Pre-Implementation):** [`docs/planning-reference.md`](docs/planning-reference.md)
 - **Phase 1 Research Context:** [`docs/research-reference.md`](docs/research-reference.md)
 - **Coding Agent Instructions:** [`AGENTS.md`](AGENTS.md)
@@ -55,7 +56,8 @@ See [`docs/planning-reference.md`](docs/planning-reference.md) for the consolida
   - [`phase-2-decision-brief.md`](planning/phase-2-decision-brief.md) — Consolidated PR #7 / PR #9 evidence brief mapped to §10 owner decisions
   - [`execution-event-policy.md`](planning/execution-event-policy.md) — Draft Stage 2 `ExecutionEvent` transition, role, and compensating-reversal policy
 - **Phase 2 Benchmarks (`benchmarks/`):**
-  - [`benchmarks/README.md`](benchmarks/README.md) — Index of solver/OSRM/queue (`phase-2/`) and optional LLM (`phase-2-llm/`) harnesses and reports
+  - [`phase-2/README.md`](benchmarks/phase-2/README.md) — Solver (`solvers/`), OSRM matrix (`matrix/`), queue/outbox recovery (`queue/`), and env/lockfiles (`env/`)
+  - [`phase-2-llm/benchmark-guide.md`](benchmarks/phase-2-llm/benchmark-guide.md) — Optional `llama.cpp` LLM evaluation (`288` balanced EN/AR/EG/mixed cases, `orp-score-v3`)
 - **Technical Research (`research/`):**
   - [`operations-research-fundamentals.md`](research/operations-research-fundamentals.md) — OR fundamentals, LP/IP/MILP, NP-hardness, exact vs. heuristic methods
   - [`logistics-optimization-problems.md`](research/logistics-optimization-problems.md) — VRP, CVRP, VRPTW, optional visits, and heterogeneous fleet formulations

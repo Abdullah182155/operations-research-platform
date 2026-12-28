@@ -3,10 +3,10 @@
 ## Evidence
 
 - [Environment and pinned versions](../README.md)
-- [Road matrix report](road-matrix-report.md) · [raw measurements](matrix-results.json) · [matrix comparison](matrix-comparison.json)
-- [Solver report](solver-report.md) · [raw runs](solver-results.jsonl) · [manifest](solver-results.manifest.json) · [summary](solver-summary.csv)
-- [Soft-window sensitivity runs](solver-sensitivity.jsonl) · [manifest](solver-sensitivity.manifest.json) · [objective cross-scores](policy-cross-scores.csv)
-- [Queue report](queue-report.md) · [raw results](queue-results.json)
+- [Road matrix report](matrix/road-matrix-report.md) · [raw measurements](matrix/matrix-results.json) · [matrix comparison](matrix/matrix-comparison.json)
+- [Solver report](solvers/solver-report.md) · [raw runs](solvers/solver-results.jsonl) · [manifest](solvers/solver-results.manifest.json) · [summary](solvers/solver-summary.csv)
+- [Soft-window sensitivity runs](solvers/solver-sensitivity.jsonl) · [manifest](solvers/solver-sensitivity.manifest.json) · [objective cross-scores](solvers/policy-cross-scores.csv)
+- [Queue report](queue/queue-report.md) · [raw results](queue/queue-results.json) · [queue recovery report](queue/queue-recovery-report.md) · [recovery results](queue/queue-recovery-results.json)
 
 ## Decisions for owner review
 

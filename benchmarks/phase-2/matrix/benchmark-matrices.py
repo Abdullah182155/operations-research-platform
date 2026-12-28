@@ -132,7 +132,7 @@ def server(run, region, limit):
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     base = f"http://127.0.0.1:{port}"
-    args = ["bash", str(HERE / "osrm-command.sh"), "osrm-routed", "--algorithm", "mld",
+    args = ["bash", str(HERE.parent / "env" / "osrm-command.sh"), "osrm-routed", "--algorithm", "mld",
             "--threads", "2", "--ip", "127.0.0.1", "--port", str(port)]
     if limit:
         args += ["--max-table-size", str(limit)]

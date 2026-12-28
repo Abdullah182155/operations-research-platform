@@ -1,8 +1,16 @@
 # Phase 2 benchmark environment
 
-Task 1 provides the environment. Results are in the [road matrix report](results/road-matrix-report.md), [solver report](results/solver-report.md) and [queue report](results/queue-report.md). No Phase 3 application code is included.
+Task 1 provides the environment. Results are in the [road matrix report](results/matrix/road-matrix-report.md), [solver report](results/solvers/solver-report.md), [queue report](results/queue/queue-report.md), and [queue recovery report](results/queue/queue-recovery-report.md). See the consolidated [benchmark reference](../../docs/benchmark-reference.md) for cross-suite status and hygiene rules. No Phase 3 application code is included.
 
 The [consolidated delivery](results/benchmark-results.md) lists evidence and decisions for owner review.
+
+## Layout
+
+- `env/` — Python/Conda lockfiles, OSRM image & map download, runtime/service smoke checks.
+- `matrix/` — OSRM road-matrix preparation, benchmark runner, comparison analyzer, report renderer & unit tests.
+- `solvers/` — OR-Tools / PyVRP / VROOM harness, adapters, independent verifier, summarizer & tests.
+- `queue/` — Celery + Valkey integration harness and isolated PostgreSQL + Valkey outbox recovery benchmark.
+- `results/` — Reports, summaries, manifests, and raw outputs grouped into `matrix/`, `solvers/`, and `queue/`.
 
 ## Observed environment
 
@@ -34,18 +42,18 @@ The download of Geofabrik's `egypt-latest.osm.pbf` resolved to [egypt-261220.osm
 Run from WSL with an existing Miniconda installation at `~/miniconda3`. The scripts store runtimes, map data, logs and database files under `~/.local/share/orp-phase2` by default. Set `ORP_BENCH_ROOT` to choose another directory. Use a Linux filesystem for the runtime and data.
 
 ```bash
-bash benchmarks/phase-2/setup-python.sh
+bash benchmarks/phase-2/env/setup-python.sh
 source "${ORP_BENCH_ROOT:-$HOME/.local/share/orp-phase2}/venv/bin/activate"
-python benchmarks/phase-2/fetch-osrm-image.py
-bash benchmarks/phase-2/fetch-map.sh
-bash benchmarks/phase-2/osrm-command.sh osrm-extract --version
-bash benchmarks/phase-2/inventory.sh
-bash benchmarks/phase-2/check-services.sh
+python benchmarks/phase-2/env/fetch-osrm-image.py
+bash benchmarks/phase-2/env/fetch-map.sh
+bash benchmarks/phase-2/env/osrm-command.sh osrm-extract --version
+bash benchmarks/phase-2/env/inventory.sh
+bash benchmarks/phase-2/env/check-services.sh
 ```
 
-Run `bash benchmarks/phase-2/verify.sh` to repeat syntax, dependency, map hash, runtime and service smoke checks together. OSRM preprocessing uses a tiny synthetic road for the smoke check only.
+Run `bash benchmarks/phase-2/env/verify.sh` to repeat syntax, dependency, map hash, runtime and service smoke checks together. OSRM preprocessing uses a tiny synthetic road for the smoke check only.
 
-`conda-linux-64.lock.txt` pins the runtime packages and `requirements.lock.txt` pins the installed Python packages. The OSRM script extracts verified layers from the [official image](https://github.com/Project-OSRM/osrm-backend/pkgs/container/osrm-backend) for execution with its bundled Linux loader. This avoids requiring a Docker daemon. Service checks start and stop a private PostgreSQL instance and a temporary Valkey process using Unix sockets.
+`env/conda-linux-64.lock.txt` pins the runtime packages and `env/requirements.lock.txt` pins the installed Python packages. The OSRM script extracts verified layers from the [official image](https://github.com/Project-OSRM/osrm-backend/pkgs/container/osrm-backend) for execution with its bundled Linux loader. This avoids requiring a Docker daemon. Service checks start and stop a private PostgreSQL instance and a temporary Valkey process using Unix sockets.
 
 ## Remaining work
 

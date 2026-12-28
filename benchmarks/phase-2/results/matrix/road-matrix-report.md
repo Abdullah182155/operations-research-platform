@@ -1,6 +1,6 @@
 # Road matrix benchmark
 
-Measured 21 December 2026 in Ubuntu WSL2 on the workstation described in [the environment record](../README.md). OSRM v26.11.0, MLD, `car.lua`, two threads. The benchmark used the pinned Egypt extract and a Cairo bounding-box clip. The scripts were run from the working tree based on commit `8e1f05e`.
+Measured 21 December 2026 in Ubuntu WSL2 on the workstation described in [the environment record](../../README.md). OSRM v26.11.0, MLD, `car.lua`, two threads. The benchmark used the pinned Egypt extract and a Cairo bounding-box clip. The scripts were run from the working tree based on commit `8e1f05e`.
 
 ## Preprocessing
 
@@ -57,12 +57,12 @@ The 501-location override was faster than sequential batching in this run. It ne
 ## Reproduce
 
 ```bash
-bash benchmarks/phase-2/prepare-matrices.sh
-python benchmarks/phase-2/benchmark-matrices.py
+bash benchmarks/phase-2/matrix/prepare-matrices.sh
+python benchmarks/phase-2/matrix/benchmark-matrices.py
 ROOT="${ORP_BENCH_ROOT:-$HOME/.local/share/orp-phase2}"
-cp "$(cat "$ROOT/matrix-runs/latest-run.txt")/matrix-results.json" benchmarks/phase-2/results/
-python benchmarks/phase-2/analyze-matrices.py --output benchmarks/phase-2/results/matrix-comparison.json
-python benchmarks/phase-2/render-matrix-report.py
+cp "$(cat "$ROOT/matrix-runs/latest-run.txt")/matrix-results.json" benchmarks/phase-2/results/matrix/
+python benchmarks/phase-2/matrix/analyze-matrices.py --output benchmarks/phase-2/results/matrix/matrix-comparison.json
+python benchmarks/phase-2/matrix/render-matrix-report.py
 ```
 
-Run from WSL after Task 1 setup. Copy the run's `matrix-results.json` into `benchmarks/phase-2/results/` before rendering. Full matrices, logs and graph files remain in the local run directory. The allocated-byte values and narrative observations above are specific to the recorded run and require review for a new run.
+Run from WSL after Task 1 setup. Copy the run's `matrix-results.json` into `benchmarks/phase-2/results/matrix/` before rendering. Full matrices, logs and graph files remain in the local run directory. The allocated-byte values and narrative observations above are specific to the recorded run and require review for a new run.

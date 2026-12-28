@@ -3,9 +3,10 @@
 **Status:** Draft decision brief for owner sign-off (consolidates verified Phase 2 benchmark evidence; **no unapproved decision is treated as finalized**).  
 **Date:** 2026-12-28  
 **Sources:**
-- Solver, OSRM, and base queue benchmarks (`PR #7`, merged `bc8b902`): [`benchmarks/phase-2/results/benchmark-results.md`](../benchmarks/phase-2/results/benchmark-results.md), [`solver-report.md`](../benchmarks/phase-2/results/solver-report.md), [`road-matrix-report.md`](../benchmarks/phase-2/results/road-matrix-report.md), [`policy-cross-scores.csv`](../benchmarks/phase-2/results/policy-cross-scores.csv), [`queue-report.md`](../benchmarks/phase-2/results/queue-report.md)
-- Queue recovery benchmark (`this branch`): [`benchmarks/phase-2/results/queue-recovery-report.md`](../benchmarks/phase-2/results/queue-recovery-report.md)
+- Solver, OSRM, and base queue benchmarks (`PR #7`, merged `bc8b902`): [`benchmarks/phase-2/results/benchmark-results.md`](../benchmarks/phase-2/results/benchmark-results.md), [`solver-report.md`](../benchmarks/phase-2/results/solvers/solver-report.md), [`road-matrix-report.md`](../benchmarks/phase-2/results/matrix/road-matrix-report.md), [`policy-cross-scores.csv`](../benchmarks/phase-2/results/solvers/policy-cross-scores.csv), [`queue-report.md`](../benchmarks/phase-2/results/queue/queue-report.md)
+- Queue recovery benchmark (`this branch`): [`benchmarks/phase-2/results/queue/queue-recovery-report.md`](../benchmarks/phase-2/results/queue/queue-recovery-report.md)
 - Optional LLM evaluation (`PR #9`, merged `aea54f6`, `orp-score-v3`): [`benchmarks/phase-2-llm/benchmark-guide.md`](../benchmarks/phase-2-llm/benchmark-guide.md), [`eval-manifest.json`](../benchmarks/phase-2-llm/results/eval-manifest.json)
+- Consolidated benchmark reference: [`docs/benchmark-reference.md`](../docs/benchmark-reference.md)
 - Open gates reference: [`planning/product-scope-and-plan.md`](product-scope-and-plan.md#10-open-ownerresearch-decisions-before-phase-3-or-outreach) §10
 
 > **Evidence boundary:** All benchmarks use deterministic synthetic workloads on single workstations (`i7-1165G7` with no explicit WSL2 RAM cap for PR #7; `Kaggle T4 x2` for PR #9). None of these results validate market demand, customer fit, willingness to pay, commercial ROI, or production hosting SLOs.
@@ -14,7 +15,7 @@
 
 ## 1. Solver Comparison Summary (Track A & Track B, 2.0 s budget)
 
-*Source: [`benchmarks/phase-2/results/solver-report.md`](../benchmarks/phase-2/results/solver-report.md) (131 candidates checked by independent verifier, 0 objective differences; `TIMEOUT_WITH_CANDIDATE` not exercised by the 50 ms probe).*
+*Source: [`benchmarks/phase-2/results/solvers/solver-report.md`](../benchmarks/phase-2/results/solvers/solver-report.md) (131 candidates checked by independent verifier, 0 objective differences; `TIMEOUT_WITH_CANDIDATE` not exercised by the 50 ms probe).*
 
 | Solver | Package / License Metadata* | Track A: Hard-TW Baseline `S500` (lower = better) | Multi-Depot & Arbitrary Compatibility | Track B: Soft TW + Total Route Span (`drive+wait+service`) | Unreachable Arcs | Key Limitation Observed |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -30,7 +31,7 @@
 
 ## 2. Objective Policy Cross-Score Comparison (`S500`, Full Track B, OR-Tools)
 
-*Source: [`benchmarks/phase-2/results/solver-report.md`](../benchmarks/phase-2/results/solver-report.md) & [`policy-cross-scores.csv`](../benchmarks/phase-2/results/policy-cross-scores.csv) (2-run medians on synthetic integer scales; **not** real monetary costs or savings).*
+*Source: [`benchmarks/phase-2/results/solvers/solver-report.md`](../benchmarks/phase-2/results/solvers/solver-report.md) & [`policy-cross-scores.csv`](../benchmarks/phase-2/results/solvers/policy-cross-scores.csv) (2-run medians on synthetic integer scales; **not** real monetary costs or savings).*
 
 | Optimized For | Distance (m) | Driving (s) | Vehicles | Unassigned | Soft Late (s) | Distance Score | Time Score | Operating Proxy Score |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -44,7 +45,7 @@
 
 ## 3. Soft Time-Window Sensitivity Summary (`S500`, OR-Tools, Common Rate 4)
 
-*Source: [`benchmarks/phase-2/results/solver-report.md`](../benchmarks/phase-2/results/solver-report.md) (one-factor-at-a-time around `cap=10,800 s`, `rate=4`).*
+*Source: [`benchmarks/phase-2/results/solvers/solver-report.md`](../benchmarks/phase-2/results/solvers/solver-report.md) (one-factor-at-a-time around `cap=10,800 s`, `rate=4`).*
 
 | `max_allowed_lateness_seconds` | `lateness_penalty_rate` | `S50` Outcome (Served) | `S500` Served | `S500` Late (s) | `S500` Vehicles | `S500` Common Score |
 | ---: | ---: | :--- | ---: | ---: | ---: | ---: |
@@ -60,7 +61,7 @@
 
 ## 4. OSRM Matrix Configuration Summary (`OSRM v26.11.0`, MLD, `car.lua`)
 
-*Source: [`benchmarks/phase-2/results/road-matrix-report.md`](../benchmarks/phase-2/results/road-matrix-report.md) (pinned `egypt-261220.osm.pbf`, `179,572,245` bytes, SHA-256 `4e1ed60d...`).*
+*Source: [`benchmarks/phase-2/results/matrix/road-matrix-report.md`](../benchmarks/phase-2/results/matrix/road-matrix-report.md) (pinned `egypt-261220.osm.pbf`, `179,572,245` bytes, SHA-256 `4e1ed60d...`).*
 
 | Extract | Disk (`.osrm*`) | Extract Peak RSS | Server Peak RSS (default / `501`) | `S500` (`501` loc) Batch `121` reqs | `S500` (`501` loc) Full `1` req | Unreachable Cells (`501` loc) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -83,7 +84,7 @@
 | **4. Retention & DST** | Partially confirmed | Company-configurable retention (no auto-delete default); ambiguous/non-existent DST → `NEEDS_REVIEW`. Legal retention durations remain pre-production. |
 | **5. OSM ODbL & license review** | **OPEN — Legal/License review** | Classify persisted/exported matrices & routes (`Produced Work` vs. `Derivative Database`) and check third-party notices before Phase 3 map/export persistence freeze & commercial distribution. ORP license provisionally `Proprietary — All Rights Reserved`. |
 | **6a. Solver & OSRM config** | **OPEN — Owner sign-off** | Confirm solver (`OR-Tools` candidate, §1) and OSRM extract/table-size/rounding/snap policy (§4). |
-| **6b. Queue (`Celery` + `Valkey` + `redis-py`)** | **Partially verified** | Base Celery `5.7.0` / Kombu `5.7.0` / `redis-py 8.2.1` / Valkey `9.2.2` passed over `redis://` (PR #7); **3 recovery scenarios verified on PostgreSQL 16.16 + Valkey 7.2.14 via stdlib RESP transport** (see [`queue-recovery-report.md`](../benchmarks/phase-2/results/queue-recovery-report.md)). Re-run recovery tests over pinned Celery/Kombu/`redis-py`/Valkey before production freeze. |
+| **6b. Queue (`Celery` + `Valkey` + `redis-py`)** | **Partially verified** | Base Celery `5.7.0` / Kombu `5.7.0` / `redis-py 8.2.1` / Valkey `9.2.2` passed over `redis://` (PR #7); **3 recovery scenarios verified on PostgreSQL 16.16 + Valkey 7.2.14 via stdlib RESP transport** (see [`queue-recovery-report.md`](../benchmarks/phase-2/results/queue/queue-recovery-report.md)). Re-run recovery tests over pinned Celery/Kombu/`redis-py`/Valkey before production freeze. |
 | **6c. Optional LLM (`LLMProvider`)** | **Benchmarked — Not Ready for Gate** | 13 `llama.cpp` runs scored under `orp-score-v3` (PR #9): **no model passed the automated gate** (`Qwen3.5 4B`: `33.1/100`, `187/288` critical; `Granite 4.2 3B`: `9.4/100`). Owner standardized benchmarking on `llama.cpp` (`2026-12-28`). **Stage 1 core launches with `disabled-LLM` / manual fallback**; LLM improvement proceeds as a separate optional track. |
 | **7. Static ETA policy** | Confirmed (`2026-12-18`) | Static OSRM travel-time profile + configurable buffer, always labelled `estimated`; live traffic excluded. |
 | **8. Stage 2 `ExecutionEvent` policy** | **DRAFTED — Pending Owner sign-off** | Draft policy prepared in [`planning/execution-event-policy.md`](execution-event-policy.md) (required before Stage 2 coding). |

@@ -3,7 +3,7 @@
 **Status:** Passed on isolated PostgreSQL + Valkey (`stdlib-resp2-direct-valkey` transport). **Not yet re-run through Celery/Kombu** (`celery`, `kombu`, and `redis-py` were not installed in this environment).  
 **Date:** 2026-12-28  
 **Raw results:** [`queue-recovery-results.json`](queue-recovery-results.json)  
-**Harness:** [`benchmarks/phase-2/queue-recovery-benchmark.py`](../queue-recovery-benchmark.py)
+**Harness:** [`benchmarks/phase-2/queue/queue-recovery-benchmark.py`](../../queue/queue-recovery-benchmark.py)
 
 ## Observed environment
 
@@ -29,7 +29,7 @@ Before finalizing production queue deployment, re-run these same assertions insi
 ## Reproduce
 
 ```bash
-python3 benchmarks/phase-2/queue-recovery-benchmark.py --output benchmarks/phase-2/results/queue-recovery-results.json
+python3 benchmarks/phase-2/queue/queue-recovery-benchmark.py --output benchmarks/phase-2/results/queue/queue-recovery-results.json
 ```
 
 Temporary PostgreSQL and Valkey directories are deleted automatically unless `--keep-logs` is passed.

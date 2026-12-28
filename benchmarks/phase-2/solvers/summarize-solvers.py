@@ -33,7 +33,7 @@ def collect(rows):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--results", type=Path, default=HERE / "results/solver-results.jsonl")
+    parser.add_argument("--results", type=Path, default=HERE.parent / "results/solvers/solver-results.jsonl")
     parser.add_argument("--sensitivity", type=Path)
     args = parser.parse_args()
     rows = [json.loads(line) for line in args.results.read_text(encoding="utf-8").splitlines()]
@@ -193,11 +193,11 @@ def main():
               "The 50 ms candidate probe did not establish `TIMEOUT_WITH_CANDIDATE` coverage. "
               "The CPU was an i7-1165G7 and WSL2 had no explicit memory cap; see the environment record.", "",
               "## Reproduce", "", "```bash", 'commit=$(git rev-parse HEAD)',
-              'python benchmarks/phase-2/run-solvers.py --output /tmp/solver-results.jsonl --budget 2 --commit "$commit"',
-              'python benchmarks/phase-2/run-solvers.py --output /tmp/solver-sensitivity.jsonl --budget 2 --sensitivity --commit "$commit"',
-              "python benchmarks/phase-2/summarize-solvers.py --results /tmp/solver-results.jsonl", "```", "",
+              'python benchmarks/phase-2/solvers/run-solvers.py --output /tmp/solver-results.jsonl --budget 2 --commit "$commit"',
+              'python benchmarks/phase-2/solvers/run-solvers.py --output /tmp/solver-sensitivity.jsonl --budget 2 --sensitivity --commit "$commit"',
+              "python benchmarks/phase-2/solvers/summarize-solvers.py --results /tmp/solver-results.jsonl", "```", "",
               "Run in WSL after Tasks 1 and 2. The output directory must be writable. The runner saves the manifest alongside the JSONL. "
-              "Replay each result file with `python benchmarks/phase-2/audit-solver-results.py /tmp/solver-results.jsonl` "
+              "Replay each result file with `python benchmarks/phase-2/solvers/audit-solver-results.py /tmp/solver-results.jsonl` "
               "and the corresponding sensitivity file. The audit requires the local snapshot directory recorded in the manifest.", ""]
     baseline = {solver: [r["verification"]["objective"] for r in rows if r["family"] == "baseline" and r["size"] == 500
                          and r["solver"] == solver and r.get("verification", {}).get("passed")]

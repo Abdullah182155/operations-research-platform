@@ -204,9 +204,9 @@ For the 500-stop hard-window baseline, median common scores were ortools 1,209,9
 
 ```bash
 commit=$(git rev-parse HEAD)
-python benchmarks/phase-2/run-solvers.py --output /tmp/solver-results.jsonl --budget 2 --commit "$commit"
-python benchmarks/phase-2/run-solvers.py --output /tmp/solver-sensitivity.jsonl --budget 2 --sensitivity --commit "$commit"
-python benchmarks/phase-2/summarize-solvers.py --results /tmp/solver-results.jsonl
+python benchmarks/phase-2/solvers/run-solvers.py --output /tmp/solver-results.jsonl --budget 2 --commit "$commit"
+python benchmarks/phase-2/solvers/run-solvers.py --output /tmp/solver-sensitivity.jsonl --budget 2 --sensitivity --commit "$commit"
+python benchmarks/phase-2/solvers/summarize-solvers.py --results /tmp/solver-results.jsonl
 ```
 
-Run in WSL after Tasks 1 and 2. The output directory must be writable. The runner saves the manifest alongside the JSONL. Replay each result file with `python benchmarks/phase-2/audit-solver-results.py /tmp/solver-results.jsonl` and the corresponding sensitivity file. The audit requires the local snapshot directory recorded in the manifest.
+Run in WSL after Tasks 1 and 2. The output directory must be writable. The runner saves the manifest alongside the JSONL. Replay each result file with `python benchmarks/phase-2/solvers/audit-solver-results.py /tmp/solver-results.jsonl` and the corresponding sensitivity file. The audit requires the local snapshot directory recorded in the manifest.

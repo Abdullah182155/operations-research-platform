@@ -1,6 +1,6 @@
 # Queue integration benchmark
 
-Ran on the WSL2 environment recorded in [the environment record](../README.md), with one prefork worker and concurrency 1. [Raw results](queue-results.json) record versions and outcomes.
+Ran on the WSL2 environment recorded in [the environment record](../../README.md), with one prefork worker and concurrency 1. [Raw results](queue-results.json) record versions and outcomes.
 
 | Check | Observed result |
 | --- | --- |
@@ -38,6 +38,6 @@ All three recovery semantics below have now been **verified in isolation against
 Activate the Phase 2 environment in WSL, then run
 
     source ~/.local/share/orp-phase2/venv/bin/activate
-    python benchmarks/phase-2/queue-benchmark.py
+    python benchmarks/phase-2/queue/queue-benchmark.py
 
 The harness starts private local services, stops them afterward and leaves logs and the isolated database under the benchmark root in a new queue-* directory.
