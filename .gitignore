@@ -33,3 +33,11 @@ node_modules/
 .next/
 dist/
 build/
+
+# Local LLM benchmark artifacts
+/benchmarks/phase-2-llm/**/models/
+/benchmarks/phase-2-llm/**/*.gguf
+/benchmarks/phase-2-llm/results/*.tmp
+/benchmarks/phase-2-llm/results/cloud-output/
+/benchmarks/phase-2-llm/results/local-run/
+/benchmarks/phase-2-llm/results/eval-results.jsonl

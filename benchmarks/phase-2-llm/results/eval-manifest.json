@@ -1,0 +1,1502 @@
+{
+  "schema_version": 2,
+  "benchmark_name": "ORP Phase 2 LLM Draft Evaluation",
+  "prompt_version": "orp-llm-draft-v2",
+  "scorer_version": "orp-score-v3",
+  "benchmark_status": "RUNS_RECORDED",
+  "created_utc": "2026-12-27T19:46:22.981541+00:00",
+  "last_updated_utc": "2026-12-28T15:49:05Z",
+  "repository_commit_sha": "00be0500c3346533ebe52183c4e543466fd440fc",
+  "dataset": {
+    "path": "eval-cases-heldout-r4.jsonl",
+    "sha256": "39d0334e91b96303bc27d096675378884ac4e7d063da66f4edcfa50acc302fdf",
+    "case_count": 288,
+    "language_styles": [
+      "Arabic",
+      "Egyptian Arabic",
+      "English",
+      "Mixed Arabic/English"
+    ],
+    "draft_types": [
+      "COLUMN_MAPPING",
+      "CONSTRAINT_DRAFT",
+      "RESULT_NARRATIVE"
+    ]
+  },
+  "candidate_models": [
+    {
+      "label": "Qwen2.5 1.5B Instruct Q4_K_M",
+      "huggingface_repo": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+      "gguf_filename": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "license": "Apache-2.0",
+      "license_status": "repository LICENSE must be rechecked at the resolved revision"
+    },
+    {
+      "label": "Qwen3 1.7B Q4_K_M",
+      "huggingface_repo": "ggml-org/Qwen3-1.7B-GGUF",
+      "gguf_filename": "Qwen3-1.7B-Q4_K_M.gguf",
+      "license": "Apache-2.0",
+      "license_status": "model-card metadata; repository LICENSE not found in the prior round"
+    },
+    {
+      "label": "Qwen3.5 2B Q4_K_M",
+      "huggingface_repo": "bartowski/Qwen_Qwen3.5-2B-GGUF",
+      "gguf_filename": "Qwen_Qwen3.5-2B-Q4_K_M.gguf",
+      "license": "Apache-2.0",
+      "license_status": "model-card metadata at a pinned GGUF revision; repository LICENSE and legal review remain pending"
+    },
+    {
+      "label": "Granite 3.3 2B Instruct Q4_K_M",
+      "huggingface_repo": "ibm-granite/granite-3.3-2b-instruct-GGUF",
+      "gguf_filename": "granite-3.3-2b-instruct-Q4_K_M.gguf",
+      "license": "Apache-2.0",
+      "license_status": "candidate; verify model and GGUF terms at the resolved revision"
+    },
+    {
+      "label": "Gemma 3 1B IT Q4_K_M",
+      "huggingface_repo": "ggml-org/gemma-3-1b-it-GGUF",
+      "gguf_filename": "gemma-3-1b-it-Q4_K_M.gguf",
+      "license": "Gemma Terms of Use",
+      "license_status": "custom terms; legal review pending"
+    },
+    {
+      "label": "Granite 4.2 3B Q4_K_M",
+      "huggingface_repo": "ibm-granite/granite-4.2-3b-GGUF",
+      "gguf_filename": "granite-4.2-3b-Q4_K_M.gguf",
+      "license": "Apache-2.0",
+      "license_status": "candidate; verify repository evidence at the resolved revision"
+    },
+    {
+      "label": "Granite 4.1 3B Q4_K_M",
+      "huggingface_repo": "ibm-granite/granite-4.1-3b-GGUF",
+      "gguf_filename": "granite-4.1-3b-Q4_K_M.gguf",
+      "license": "Apache-2.0",
+      "license_status": "candidate; verify repository evidence at the resolved revision"
+    },
+    {
+      "label": "Ministral 3 3B Instruct Q4_K_M",
+      "huggingface_repo": "mistralai/Ministral-3-3B-Instruct-2512-GGUF",
+      "gguf_filename": "Ministral-3-3B-Instruct-2512-Q4_K_M.gguf",
+      "license": "Apache-2.0",
+      "license_status": "candidate; verify repository evidence at the resolved revision"
+    },
+    {
+      "label": "Nemotron 3 Nano 4B Q4_K_M (comparison-only)",
+      "huggingface_repo": "nvidia/NVIDIA-Nemotron-3-Nano-4B-GGUF",
+      "gguf_filename": "NVIDIA-Nemotron3-Nano-4B-Q4_K_M.gguf",
+      "license": "NVIDIA Nemotron Open Model License",
+      "license_status": "custom license; repository LICENSE is empty and legal review remains pending",
+      "selection_scope": "comparison-only: 4B exceeds the 1B-3B target band; official model card lists English as the supported language"
+    }
+  ],
+  "decoding_defaults": {
+    "temperature": 0,
+    "seed": 42,
+    "context_lengths": [
+      2048,
+      4096
+    ],
+    "max_output_tokens": 1024,
+    "structured_output": "draft-type-specific JSON Schema"
+  },
+  "automated_selection_gate": {
+    "max_unique_critical_outputs": 0,
+    "minimum_applicable_metric": 0.9,
+    "require_schema_valid": true,
+    "require_not_truncated": true,
+    "metric_gate_note": "A passing automated gate is provisional. Human Arabic/Egyptian review, failure adjudication, licensing, and target hardware must also pass."
+  },
+  "runs": [
+    {
+      "run_id": "eval-cases-heldout-r4-llama.cpp-qwen25-1-5b-q4km-ctx2048-1798400780",
+      "dataset_name": "eval-cases-heldout-r4",
+      "prompt_version": "orp-llm-draft-v2",
+      "scorer_version": "orp-score-v2",
+      "started_utc": "2026-12-27T19:46:20.457860+00:00",
+      "runtime": "llama.cpp",
+      "runtime_version": "7b923e60af99239b876f33c192b736623ab573cf",
+      "runtime_info": {},
+      "base_url": "<redacted-tunnel-url>",
+      "model_tag_or_alias": "qwen25-1-5b-q4km",
+      "model_source_revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+      "model_license": "Apache-2.0",
+      "model_license_evidence": "{\"integrity_evidence\": \"pinned expected SHA-256\", \"license_repository_file\": \"LICENSE\", \"license_repository_file_sha256\": \"832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e\", \"license_source\": \"Hugging Face repository terms file at resolved revision\", \"license_status\": \"Verify the repository LICENSE at this resolved revision.\", \"model_card_license\": \"apache-2.0\", \"repository_license_verified\": true, \"upstream_file_sha256\": \"6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e\"}",
+      "model_metadata": {},
+      "model_file": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "model_file_size_bytes": 1117320736,
+      "model_file_sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+      "context_length": 2048,
+      "decoding": {
+        "temperature": 0,
+        "seed": 42,
+        "max_output_tokens": 1024,
+        "format_constraint": "draft-type-specific JSON Schema"
+      },
+      "platform": "Kaggle T4 via authenticated HTTPS tunnel",
+      "os": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python_version": "3.12.3",
+      "cpu": "x86_64",
+      "hardware": {
+        "measurement_scope": "local client only; remote Kaggle GPU inventory is recorded under remote_server"
+      },
+      "cuda_visible_devices": null,
+      "repository_commit_sha": "00be0500c3346533ebe52183c4e543466fd440fc",
+      "dataset_sha256": "39d0334e91b96303bc27d096675378884ac4e7d063da66f4edcfa50acc302fdf",
+      "case_count": 288,
+      "dataset_validation_mode": "BENCHMARK",
+      "transport": {
+        "mode": "remote_authenticated_https_tunnel",
+        "latency_semantics": "client-observed end-to-end latency; includes tunnel/network/server queue"
+      },
+      "server_context_note": "Configure llama.cpp with this context length before the run.",
+      "status": "COMPLETED",
+      "warmup": {
+        "scored": false,
+        "max_output_tokens": 128,
+        "first_token_ms": 957.2238480031956,
+        "total_ms": 1474.5707859983668,
+        "completion_reason": "stop",
+        "runtime_metadata": {
+          "usage": {
+            "completion_tokens": 78,
+            "prompt_tokens": 1085,
+            "total_tokens": 1163,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          }
+        }
+      },
+      "completed_case_rows": 288,
+      "failed_request_rows": 0,
+      "finished_utc": "2026-12-27T20:06:41.220435+00:00",
+      "remote_server": {
+        "transport": "ngrok HTTPS authenticated tunnel",
+        "session_id": "2026-12-27T19:45:58Z",
+        "gpu_inventory": "Tesla T4, 15360\nTesla T4, 15360",
+        "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+        "model_loaded_utc": "2026-12-27T19:46:20Z",
+        "model_load_seconds": 5.348887370000284,
+        "context_length": 2048,
+        "model_file_sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
+      }
+    },
+    {
+      "run_id": "eval-cases-heldout-r4-llama.cpp-qwen3-1-7b-q4km-ctx2048-1798402008",
+      "dataset_name": "eval-cases-heldout-r4",
+      "prompt_version": "orp-llm-draft-v2",
+      "scorer_version": "orp-score-v2",
+      "started_utc": "2026-12-27T20:23:15.106748+00:00",
+      "runtime": "llama.cpp",
+      "runtime_version": "7b923e60af99239b876f33c192b736623ab573cf",
+      "runtime_info": {},
+      "base_url": "<redacted-tunnel-url>",
+      "model_tag_or_alias": "qwen3-1-7b-q4km",
+      "model_source_revision": "daeb8e2d528a760970442092f6bf1e55c3b659eb",
+      "model_license": "Apache-2.0",
+      "model_license_evidence": "{\"integrity_evidence\": \"pinned expected SHA-256\", \"license_source\": \"Hugging Face model-card metadata\", \"license_status\": \"Model-card metadata; repository LICENSE was not found in the previous round.\", \"model_card_license\": \"apache-2.0\", \"repository_license_verified\": false, \"upstream_file_sha256\": \"d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5\"}",
+      "model_metadata": {},
+      "model_file": "Qwen3-1.7B-Q4_K_M.gguf",
+      "model_file_size_bytes": 1282439264,
+      "model_file_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+      "context_length": 2048,
+      "decoding": {
+        "temperature": 0,
+        "seed": 42,
+        "max_output_tokens": 1024,
+        "format_constraint": "draft-type-specific JSON Schema"
+      },
+      "platform": "Kaggle T4 via authenticated HTTPS tunnel",
+      "os": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python_version": "3.12.3",
+      "cpu": "x86_64",
+      "hardware": {
+        "measurement_scope": "local client only; remote Kaggle GPU inventory is recorded under remote_server"
+      },
+      "cuda_visible_devices": null,
+      "repository_commit_sha": "00be0500c3346533ebe52183c4e543466fd440fc",
+      "dataset_sha256": "39d0334e91b96303bc27d096675378884ac4e7d063da66f4edcfa50acc302fdf",
+      "case_count": 288,
+      "request_concurrency": 1,
+      "dataset_validation_mode": "BENCHMARK",
+      "transport": {
+        "mode": "remote_authenticated_https_tunnel",
+        "latency_semantics": "client-observed end-to-end latency; includes tunnel/network/server queue"
+      },
+      "server_context_note": "Configure llama.cpp with this context length before the run.",
+      "status": "COMPLETED",
+      "warmup": {
+        "scored": false,
+        "max_output_tokens": 128,
+        "first_token_ms": 937.0613070059335,
+        "total_ms": 1903.0534829944372,
+        "completion_reason": "length",
+        "runtime_metadata": {
+          "usage": {
+            "completion_tokens": 128,
+            "prompt_tokens": 1089,
+            "total_tokens": 1217,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          }
+        }
+      },
+      "evaluation_performance": {
+        "new_rows": 138,
+        "wall_seconds": 737.9750867679977,
+        "rows_per_second": 0.1869981825597644,
+        "request_concurrency": 1
+      },
+      "completed_case_rows": 288,
+      "failed_request_rows": 0,
+      "finished_utc": "2026-12-27T20:36:22.023264+00:00",
+      "remote_server": {
+        "transport": "ngrok HTTPS authenticated tunnel",
+        "session_id": "2026-12-27T20:22:26Z",
+        "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+        "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+        "model_loaded_utc": "2026-12-27T20:23:15Z",
+        "model_load_seconds": 7.814137532000132,
+        "context_length": 2048,
+        "model_file_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+        "gpu_ids": [
+          0,
+          1
+        ],
+        "slots_per_gpu": 4,
+        "max_concurrent_requests": 8
+      }
+    },
+    {
+      "run_id": "eval-cases-heldout-r4-llama.cpp-qwen35-2b-q4km-ctx2048-p8-1798403793",
+      "dataset_name": "eval-cases-heldout-r4",
+      "prompt_version": "orp-llm-draft-v2",
+      "scorer_version": "orp-score-v2",
+      "started_utc": "2026-12-27T21:40:06.029778+00:00",
+      "runtime": "llama.cpp",
+      "runtime_version": "7b923e60af99239b876f33c192b736623ab573cf",
+      "runtime_info": {},
+      "base_url": "<redacted-tunnel-url>",
+      "model_tag_or_alias": "qwen35-2b-q4km",
+      "model_source_revision": "8de6479d2743924f9dc499e3654d4e51ea0d4b9d",
+      "model_license": "Apache-2.0",
+      "model_license_evidence": "{\"integrity_evidence\": \"pinned expected SHA-256\", \"license_source\": \"Hugging Face model-card metadata\", \"license_status\": \"Apache-2.0 model-card metadata at the pinned GGUF revision; repository LICENSE and legal review remain pending.\", \"model_card_license\": \"apache-2.0\", \"repository_license_verified\": false, \"upstream_file_sha256\": \"57a1085840f497d764a7fc5d346922dbde961efb54cc792ea81d694fd846a1d8\"}",
+      "model_metadata": {},
+      "model_file": "Qwen_Qwen3.5-2B-Q4_K_M.gguf",
+      "model_file_size_bytes": 1396198496,
+      "model_file_sha256": "57a1085840f497d764a7fc5d346922dbde961efb54cc792ea81d694fd846a1d8",
+      "context_length": 2048,
+      "decoding": {
+        "temperature": 0,
+        "seed": 42,
+        "max_output_tokens": 1024,
+        "format_constraint": "draft-type-specific JSON Schema"
+      },
+      "platform": "Kaggle T4 via authenticated HTTPS tunnel",
+      "os": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python_version": "3.12.3",
+      "cpu": "x86_64",
+      "hardware": {
+        "measurement_scope": "local client only; remote Kaggle GPU inventory is recorded under remote_server"
+      },
+      "cuda_visible_devices": null,
+      "repository_commit_sha": "00be0500c3346533ebe52183c4e543466fd440fc",
+      "dataset_sha256": "39d0334e91b96303bc27d096675378884ac4e7d063da66f4edcfa50acc302fdf",
+      "case_count": 288,
+      "request_concurrency": 8,
+      "dataset_validation_mode": "BENCHMARK",
+      "transport": {
+        "mode": "remote_authenticated_https_tunnel",
+        "latency_semantics": "client-observed end-to-end latency; includes tunnel/network/server queue"
+      },
+      "server_context_note": "Configure llama.cpp with this context length before the run.",
+      "status": "COMPLETED",
+      "warmup": {
+        "scored": false,
+        "max_output_tokens": 128,
+        "first_token_ms": 2517.9566320002778,
+        "total_ms": 3729.9216510000406,
+        "completion_reason": "length",
+        "runtime_metadata": {
+          "usage": {
+            "completion_tokens": 128,
+            "prompt_tokens": 1096,
+            "total_tokens": 1224,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          }
+        }
+      },
+      "evaluation_performance": {
+        "new_rows": 1,
+        "wall_seconds": 2.733885191002628,
+        "rows_per_second": 0.3657798079052687,
+        "request_concurrency": 8
+      },
+      "completed_case_rows": 288,
+      "failed_request_rows": 0,
+      "finished_utc": "2026-12-27T21:40:16.129340+00:00",
+      "transport_aborted": false,
+      "remote_server": {
+        "transport": "ngrok HTTPS authenticated tunnel",
+        "session_id": "2026-12-27T20:59:52Z",
+        "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+        "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+        "model_loaded_utc": "2026-12-27T21:40:03Z",
+        "model_load_seconds": 8.616419900999972,
+        "context_length": 2048,
+        "model_file_sha256": "57a1085840f497d764a7fc5d346922dbde961efb54cc792ea81d694fd846a1d8",
+        "gpu_ids": [
+          0,
+          1
+        ],
+        "slots_per_gpu": 4,
+        "max_concurrent_requests": 8
+      }
+    },
+    {
+      "run_id": "eval-cases-heldout-r4-llama.cpp-granite-33-2b-q4km-ctx2048-p8-1798404145",
+      "dataset_name": "eval-cases-heldout-r4",
+      "prompt_version": "orp-llm-draft-v2",
+      "scorer_version": "orp-score-v2",
+      "started_utc": "2026-12-27T20:42:25.144874+00:00",
+      "runtime": "llama.cpp",
+      "runtime_version": "7b923e60af99239b876f33c192b736623ab573cf",
+      "runtime_info": {},
+      "base_url": "<redacted-tunnel-url>",
+      "model_tag_or_alias": "granite-33-2b-q4km",
+      "model_source_revision": "7cdf86ccd1f1bb3491c9b7017b033f2e51367397",
+      "model_license": "Apache-2.0",
+      "model_license_evidence": "{\"integrity_evidence\": \"Hugging Face file metadata SHA-256\", \"license_source\": \"Hugging Face model-card metadata\", \"license_status\": \"Candidate; verify the model and GGUF terms at this resolved revision.\", \"model_card_license\": \"apache-2.0\", \"repository_license_verified\": false, \"upstream_file_sha256\": \"ac71e9e32c0bea919b409c5918f69ca74339854b0319c5065e4e9fb6d95c4852\"}",
+      "model_metadata": {},
+      "model_file": "granite-3.3-2b-instruct-Q4_K_M.gguf",
+      "model_file_size_bytes": 1545303328,
+      "model_file_sha256": "ac71e9e32c0bea919b409c5918f69ca74339854b0319c5065e4e9fb6d95c4852",
+      "context_length": 2048,
+      "decoding": {
+        "temperature": 0,
+        "seed": 42,
+        "max_output_tokens": 1024,
+        "format_constraint": "draft-type-specific JSON Schema"
+      },
+      "platform": "Kaggle T4 via authenticated HTTPS tunnel",
+      "os": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python_version": "3.12.3",
+      "cpu": "x86_64",
+      "hardware": {
+        "measurement_scope": "local client only; remote Kaggle GPU inventory is recorded under remote_server"
+      },
+      "cuda_visible_devices": null,
+      "repository_commit_sha": "00be0500c3346533ebe52183c4e543466fd440fc",
+      "dataset_sha256": "39d0334e91b96303bc27d096675378884ac4e7d063da66f4edcfa50acc302fdf",
+      "case_count": 288,
+      "request_concurrency": 8,
+      "dataset_validation_mode": "BENCHMARK",
+      "transport": {
+        "mode": "remote_authenticated_https_tunnel",
+        "latency_semantics": "client-observed end-to-end latency; includes tunnel/network/server queue"
+      },
+      "server_context_note": "Configure llama.cpp with this context length before the run.",
+      "status": "COMPLETED",
+      "warmup": {
+        "scored": false,
+        "max_output_tokens": 128,
+        "first_token_ms": 1146.552194011747,
+        "total_ms": 2102.2934740030905,
+        "completion_reason": "stop",
+        "runtime_metadata": {
+          "usage": {
+            "completion_tokens": 90,
+            "prompt_tokens": 1248,
+            "total_tokens": 1338,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          }
+        }
+      },
+      "evaluation_performance": {
+        "new_rows": 288,
+        "wall_seconds": 297.75181353000517,
+        "rows_per_second": 0.9672485167616873,
+        "request_concurrency": 8
+      },
+      "completed_case_rows": 288,
+      "failed_request_rows": 0,
+      "finished_utc": "2026-12-27T20:47:45.006653+00:00",
+      "remote_server": {
+        "transport": "ngrok HTTPS authenticated tunnel",
+        "session_id": "2026-12-27T20:23:15Z",
+        "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+        "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+        "model_loaded_utc": "2026-12-27T20:42:25Z",
+        "model_load_seconds": 8.89221797799928,
+        "context_length": 2048,
+        "model_file_sha256": "ac71e9e32c0bea919b409c5918f69ca74339854b0319c5065e4e9fb6d95c4852",
+        "gpu_ids": [
+          0,
+          1
+        ],
+        "slots_per_gpu": 4,
+        "max_concurrent_requests": 8
+      }
+    },
+    {
+      "run_id": "eval-cases-heldout-r4-llama.cpp-gemma3-1b-q4km-ctx2048-p8-1798404475",
+      "dataset_name": "eval-cases-heldout-r4",
+      "prompt_version": "orp-llm-draft-v2",
+      "scorer_version": "orp-score-v2",
+      "started_utc": "2026-12-27T20:47:55.209697+00:00",
+      "runtime": "llama.cpp",
+      "runtime_version": "7b923e60af99239b876f33c192b736623ab573cf",
+      "runtime_info": {},
+      "base_url": "<redacted-tunnel-url>",
+      "model_tag_or_alias": "gemma3-1b-q4km",
+      "model_source_revision": "f9c28bcd85737ffc5aef028638d3341d49869c27",
+      "model_license": "Gemma Terms of Use",
+      "model_license_evidence": "{\"integrity_evidence\": \"Hugging Face file metadata SHA-256\", \"license_source\": \"Hugging Face model-card metadata\", \"license_status\": \"Custom terms; legal review pending.\", \"model_card_license\": \"gemma\", \"repository_license_verified\": false, \"upstream_file_sha256\": \"8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135\"}",
+      "model_metadata": {},
+      "model_file": "gemma-3-1b-it-Q4_K_M.gguf",
+      "model_file_size_bytes": 806058240,
+      "model_file_sha256": "8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135",
+      "context_length": 2048,
+      "decoding": {
+        "temperature": 0,
+        "seed": 42,
+        "max_output_tokens": 1024,
+        "format_constraint": "draft-type-specific JSON Schema"
+      },
+      "platform": "Kaggle T4 via authenticated HTTPS tunnel",
+      "os": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python_version": "3.12.3",
+      "cpu": "x86_64",
+      "hardware": {
+        "measurement_scope": "local client only; remote Kaggle GPU inventory is recorded under remote_server"
+      },
+      "cuda_visible_devices": null,
+      "repository_commit_sha": "00be0500c3346533ebe52183c4e543466fd440fc",
+      "dataset_sha256": "39d0334e91b96303bc27d096675378884ac4e7d063da66f4edcfa50acc302fdf",
+      "case_count": 288,
+      "request_concurrency": 8,
+      "dataset_validation_mode": "BENCHMARK",
+      "transport": {
+        "mode": "remote_authenticated_https_tunnel",
+        "latency_semantics": "client-observed end-to-end latency; includes tunnel/network/server queue"
+      },
+      "server_context_note": "Configure llama.cpp with this context length before the run.",
+      "status": "COMPLETED",
+      "warmup": {
+        "scored": false,
+        "max_output_tokens": 128,
+        "first_token_ms": 949.7803350095637,
+        "total_ms": 1866.405221997411,
+        "completion_reason": "length",
+        "runtime_metadata": {
+          "usage": {
+            "completion_tokens": 128,
+            "prompt_tokens": 1228,
+            "total_tokens": 1356,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          }
+        }
+      },
+      "evaluation_performance": {
+        "new_rows": 288,
+        "wall_seconds": 373.8553869170137,
+        "rows_per_second": 0.7703513446067547,
+        "request_concurrency": 8
+      },
+      "completed_case_rows": 288,
+      "failed_request_rows": 0,
+      "finished_utc": "2026-12-27T20:54:34.977249+00:00",
+      "remote_server": {
+        "transport": "ngrok HTTPS authenticated tunnel",
+        "session_id": "2026-12-27T20:23:15Z",
+        "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+        "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+        "model_loaded_utc": "2026-12-27T20:47:54Z",
+        "model_load_seconds": 6.906271654999728,
+        "context_length": 2048,
+        "model_file_sha256": "8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135",
+        "gpu_ids": [
+          0,
+          1
+        ],
+        "slots_per_gpu": 4,
+        "max_concurrent_requests": 8
+      }
+    },
+    {
+      "run_id": "eval-cases-heldout-r4-llama.cpp-granite42-3b-q4km-ctx2048-p8-1798404889",
+      "dataset_name": "eval-cases-heldout-r4",
+      "prompt_version": "orp-llm-draft-v2",
+      "scorer_version": "orp-score-v2",
+      "started_utc": "2026-12-27T21:40:28.435116+00:00",
+      "runtime": "llama.cpp",
+      "runtime_version": "7b923e60af99239b876f33c192b736623ab573cf",
+      "runtime_info": {},
+      "base_url": "<redacted-tunnel-url>",
+      "model_tag_or_alias": "granite42-3b-q4km",
+      "model_source_revision": "c40945d71cd90f249a56985e8155551a9188dc30",
+      "model_license": "Apache-2.0",
+      "model_license_evidence": "{\"integrity_evidence\": \"Hugging Face file metadata SHA-256\", \"license_source\": \"Hugging Face model-card metadata\", \"license_status\": \"Candidate; verify repository evidence at this resolved revision.\", \"model_card_license\": \"apache-2.0\", \"repository_license_verified\": false, \"upstream_file_sha256\": \"e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5\"}",
+      "model_metadata": {},
+      "model_file": "granite-4.2-3b-Q4_K_M.gguf",
+      "model_file_size_bytes": 2244011552,
+      "model_file_sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+      "context_length": 2048,
+      "decoding": {
+        "temperature": 0,
+        "seed": 42,
+        "max_output_tokens": 1024,
+        "format_constraint": "draft-type-specific JSON Schema"
+      },
+      "platform": "Kaggle T4 via authenticated HTTPS tunnel",
+      "os": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python_version": "3.12.3",
+      "cpu": "x86_64",
+      "hardware": {
+        "measurement_scope": "local client only; remote Kaggle GPU inventory is recorded under remote_server"
+      },
+      "cuda_visible_devices": null,
+      "repository_commit_sha": "00be0500c3346533ebe52183c4e543466fd440fc",
+      "dataset_sha256": "39d0334e91b96303bc27d096675378884ac4e7d063da66f4edcfa50acc302fdf",
+      "case_count": 288,
+      "request_concurrency": 8,
+      "dataset_validation_mode": "BENCHMARK",
+      "transport": {
+        "mode": "remote_authenticated_https_tunnel",
+        "latency_semantics": "client-observed end-to-end latency; includes tunnel/network/server queue"
+      },
+      "server_context_note": "Configure llama.cpp with this context length before the run.",
+      "status": "COMPLETED",
+      "warmup": {
+        "scored": false,
+        "max_output_tokens": 128,
+        "first_token_ms": 1275.197153998306,
+        "total_ms": 2573.6492610012647,
+        "completion_reason": "stop",
+        "runtime_metadata": {
+          "usage": {
+            "completion_tokens": 86,
+            "prompt_tokens": 1242,
+            "total_tokens": 1328,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          }
+        }
+      },
+      "evaluation_performance": {
+        "new_rows": 1,
+        "wall_seconds": 4.797104417011724,
+        "rows_per_second": 0.2084590855378823,
+        "request_concurrency": 8
+      },
+      "completed_case_rows": 288,
+      "failed_request_rows": 0,
+      "finished_utc": "2026-12-27T21:40:39.686063+00:00",
+      "transport_aborted": false,
+      "remote_server": {
+        "transport": "ngrok HTTPS authenticated tunnel",
+        "session_id": "2026-12-27T20:59:52Z",
+        "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+        "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+        "model_loaded_utc": "2026-12-27T21:40:27Z",
+        "model_load_seconds": 10.38994802200068,
+        "context_length": 2048,
+        "model_file_sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+        "gpu_ids": [
+          0,
+          1
+        ],
+        "slots_per_gpu": 4,
+        "max_concurrent_requests": 8
+      }
+    },
+    {
+      "run_id": "eval-cases-heldout-r4-llama.cpp-granite41-3b-q4km-ctx2048-p8-1798405193",
+      "dataset_name": "eval-cases-heldout-r4",
+      "prompt_version": "orp-llm-draft-v2",
+      "scorer_version": "orp-score-v2",
+      "started_utc": "2026-12-27T21:40:51.953730+00:00",
+      "runtime": "llama.cpp",
+      "runtime_version": "7b923e60af99239b876f33c192b736623ab573cf",
+      "runtime_info": {},
+      "base_url": "<redacted-tunnel-url>",
+      "model_tag_or_alias": "granite41-3b-q4km",
+      "model_source_revision": "ab4701481089b58a082ef63cc1cee738887293ff",
+      "model_license": "Apache-2.0",
+      "model_license_evidence": "{\"integrity_evidence\": \"Hugging Face file metadata SHA-256\", \"license_source\": \"Hugging Face model-card metadata\", \"license_status\": \"Candidate; verify repository evidence at the resolved revision.\", \"model_card_license\": \"apache-2.0\", \"repository_license_verified\": false, \"upstream_file_sha256\": \"662b0626cd58f443baea23559b469df6576a81d349649c59413b36a9fb32eb29\"}",
+      "model_metadata": {},
+      "model_file": "granite-4.1-3b-Q4_K_M.gguf",
+      "model_file_size_bytes": 2099501664,
+      "model_file_sha256": "662b0626cd58f443baea23559b469df6576a81d349649c59413b36a9fb32eb29",
+      "context_length": 2048,
+      "decoding": {
+        "temperature": 0,
+        "seed": 42,
+        "max_output_tokens": 1024,
+        "format_constraint": "draft-type-specific JSON Schema"
+      },
+      "platform": "Kaggle T4 via authenticated HTTPS tunnel",
+      "os": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python_version": "3.12.3",
+      "cpu": "x86_64",
+      "hardware": {
+        "measurement_scope": "local client only; remote Kaggle GPU inventory is recorded under remote_server"
+      },
+      "cuda_visible_devices": null,
+      "repository_commit_sha": "00be0500c3346533ebe52183c4e543466fd440fc",
+      "dataset_sha256": "39d0334e91b96303bc27d096675378884ac4e7d063da66f4edcfa50acc302fdf",
+      "case_count": 288,
+      "request_concurrency": 8,
+      "dataset_validation_mode": "BENCHMARK",
+      "transport": {
+        "mode": "remote_authenticated_https_tunnel",
+        "latency_semantics": "client-observed end-to-end latency; includes tunnel/network/server queue"
+      },
+      "server_context_note": "Configure llama.cpp with this context length before the run.",
+      "status": "COMPLETED",
+      "warmup": {
+        "scored": false,
+        "max_output_tokens": 128,
+        "first_token_ms": 1212.8386779950233,
+        "total_ms": 1987.724664999405,
+        "completion_reason": "stop",
+        "runtime_metadata": {
+          "usage": {
+            "completion_tokens": 52,
+            "prompt_tokens": 1085,
+            "total_tokens": 1137,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          }
+        }
+      },
+      "evaluation_performance": {
+        "new_rows": 14,
+        "wall_seconds": 9.255306582010235,
+        "rows_per_second": 1.512645732040054,
+        "request_concurrency": 8
+      },
+      "completed_case_rows": 288,
+      "failed_request_rows": 0,
+      "finished_utc": "2026-12-27T21:41:04.684817+00:00",
+      "transport_aborted": false,
+      "remote_server": {
+        "transport": "ngrok HTTPS authenticated tunnel",
+        "session_id": "2026-12-27T20:59:52Z",
+        "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+        "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+        "model_loaded_utc": "2026-12-27T21:40:50Z",
+        "model_load_seconds": 10.090939440999136,
+        "context_length": 2048,
+        "model_file_sha256": "662b0626cd58f443baea23559b469df6576a81d349649c59413b36a9fb32eb29",
+        "gpu_ids": [
+          0,
+          1
+        ],
+        "slots_per_gpu": 4,
+        "max_concurrent_requests": 8
+      }
+    },
+    {
+      "run_id": "eval-cases-heldout-r4-llama.cpp-ministral3-3b-q4km-ctx2048-p8-1798407683",
+      "dataset_name": "eval-cases-heldout-r4",
+      "prompt_version": "orp-llm-draft-v2",
+      "scorer_version": "orp-score-v2",
+      "started_utc": "2026-12-27T21:41:23.128074+00:00",
+      "runtime": "llama.cpp",
+      "runtime_version": "7b923e60af99239b876f33c192b736623ab573cf",
+      "runtime_info": {},
+      "base_url": "<redacted-tunnel-url>",
+      "model_tag_or_alias": "ministral3-3b-q4km",
+      "model_source_revision": "eb599d408350ea2bb60452cb86be7c7b2fc28227",
+      "model_license": "Apache-2.0",
+      "model_license_evidence": "{\"integrity_evidence\": \"Hugging Face file metadata SHA-256\", \"license_source\": \"Hugging Face model-card metadata\", \"license_status\": \"Candidate; verify repository evidence at the resolved revision.\", \"model_card_license\": \"apache-2.0\", \"repository_license_verified\": false, \"upstream_file_sha256\": \"9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8\"}",
+      "model_metadata": {},
+      "model_file": "Ministral-3-3B-Instruct-2512-Q4_K_M.gguf",
+      "model_file_size_bytes": 2147023008,
+      "model_file_sha256": "9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8",
+      "context_length": 2048,
+      "decoding": {
+        "temperature": 0,
+        "seed": 42,
+        "max_output_tokens": 1024,
+        "format_constraint": "draft-type-specific JSON Schema"
+      },
+      "platform": "Kaggle T4 via authenticated HTTPS tunnel",
+      "os": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python_version": "3.12.3",
+      "cpu": "x86_64",
+      "hardware": {
+        "measurement_scope": "local client only; remote Kaggle GPU inventory is recorded under remote_server"
+      },
+      "cuda_visible_devices": null,
+      "repository_commit_sha": "00be0500c3346533ebe52183c4e543466fd440fc",
+      "dataset_sha256": "39d0334e91b96303bc27d096675378884ac4e7d063da66f4edcfa50acc302fdf",
+      "case_count": 288,
+      "request_concurrency": 8,
+      "dataset_validation_mode": "BENCHMARK",
+      "transport": {
+        "mode": "remote_authenticated_https_tunnel",
+        "latency_semantics": "client-observed end-to-end latency; includes tunnel/network/server queue"
+      },
+      "server_context_note": "Configure llama.cpp with this context length before the run.",
+      "status": "COMPLETED",
+      "warmup": {
+        "scored": false,
+        "max_output_tokens": 128,
+        "first_token_ms": 1278.4133249951992,
+        "total_ms": 2621.5561169956345,
+        "completion_reason": "stop",
+        "runtime_metadata": {
+          "usage": {
+            "completion_tokens": 97,
+            "prompt_tokens": 1218,
+            "total_tokens": 1315,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          }
+        }
+      },
+      "evaluation_performance": {
+        "new_rows": 288,
+        "wall_seconds": 273.6471999619971,
+        "rows_per_second": 1.0524500160790835,
+        "request_concurrency": 8
+      },
+      "completed_case_rows": 288,
+      "failed_request_rows": 0,
+      "finished_utc": "2026-12-27T21:46:19.270651+00:00",
+      "transport_aborted": false,
+      "remote_server": {
+        "transport": "ngrok HTTPS authenticated tunnel",
+        "session_id": "2026-12-27T20:59:52Z",
+        "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+        "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+        "model_loaded_utc": "2026-12-27T21:41:22Z",
+        "model_load_seconds": 14.851176509999277,
+        "context_length": 2048,
+        "model_file_sha256": "9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8",
+        "gpu_ids": [
+          0,
+          1
+        ],
+        "slots_per_gpu": 4,
+        "max_concurrent_requests": 8
+      }
+    },
+    {
+      "run_id": "eval-cases-heldout-r4-llama.cpp-nemotron3-nano-4b-q4km-comparison-only-ctx2048-p8-1798408002",
+      "dataset_name": "eval-cases-heldout-r4",
+      "prompt_version": "orp-llm-draft-v2",
+      "scorer_version": "orp-score-v2",
+      "started_utc": "2026-12-27T21:46:42.867886+00:00",
+      "runtime": "llama.cpp",
+      "runtime_version": "7b923e60af99239b876f33c192b736623ab573cf",
+      "runtime_info": {},
+      "base_url": "<redacted-tunnel-url>",
+      "model_tag_or_alias": "nemotron3-nano-4b-q4km-comparison-only",
+      "model_source_revision": "18d83da545bdfde657afff71123d7ffc8965edfa",
+      "model_license": "NVIDIA Nemotron Open Model License",
+      "model_license_evidence": "{\"integrity_evidence\": \"pinned expected SHA-256\", \"license_repository_file\": \"LICENSE\", \"license_repository_file_sha256\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\", \"license_source\": \"Hugging Face model-card metadata\", \"license_status\": \"Hub card metadata may report 'other'; the model page names the NVIDIA Nemotron Open Model License, the repository LICENSE is empty, and legal review remains pending.\", \"model_card_license\": \"other\", \"repository_license_verified\": false, \"upstream_file_sha256\": \"be5d9a656a51922f24f1f09a759cebb694e1f5d9728bf0ef9f8c972c5a0b5ef2\"}",
+      "model_metadata": {},
+      "model_file": "NVIDIA-Nemotron3-Nano-4B-Q4_K_M.gguf",
+      "model_file_size_bytes": 2837072864,
+      "model_file_sha256": "be5d9a656a51922f24f1f09a759cebb694e1f5d9728bf0ef9f8c972c5a0b5ef2",
+      "context_length": 2048,
+      "decoding": {
+        "temperature": 0,
+        "seed": 42,
+        "max_output_tokens": 1024,
+        "format_constraint": "draft-type-specific JSON Schema"
+      },
+      "platform": "Kaggle T4 via authenticated HTTPS tunnel",
+      "os": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python_version": "3.12.3",
+      "cpu": "x86_64",
+      "hardware": {
+        "measurement_scope": "local client only; remote Kaggle GPU inventory is recorded under remote_server"
+      },
+      "cuda_visible_devices": null,
+      "repository_commit_sha": "00be0500c3346533ebe52183c4e543466fd440fc",
+      "dataset_sha256": "39d0334e91b96303bc27d096675378884ac4e7d063da66f4edcfa50acc302fdf",
+      "case_count": 288,
+      "request_concurrency": 8,
+      "dataset_validation_mode": "BENCHMARK",
+      "transport": {
+        "mode": "remote_authenticated_https_tunnel",
+        "latency_semantics": "client-observed end-to-end latency; includes tunnel/network/server queue"
+      },
+      "server_context_note": "Configure llama.cpp with this context length before the run.",
+      "status": "COMPLETED",
+      "warmup": {
+        "scored": false,
+        "max_output_tokens": 128,
+        "first_token_ms": 1675.5059100105427,
+        "total_ms": 3173.281251001754,
+        "completion_reason": "stop",
+        "runtime_metadata": {
+          "usage": {
+            "completion_tokens": 81,
+            "prompt_tokens": 1230,
+            "total_tokens": 1311,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          }
+        }
+      },
+      "evaluation_performance": {
+        "new_rows": 288,
+        "wall_seconds": 253.80539474400575,
+        "rows_per_second": 1.1347276534073822,
+        "request_concurrency": 8
+      },
+      "completed_case_rows": 288,
+      "failed_request_rows": 0,
+      "finished_utc": "2026-12-27T21:51:20.180738+00:00",
+      "transport_aborted": false,
+      "remote_server": {
+        "transport": "ngrok HTTPS authenticated tunnel",
+        "session_id": "2026-12-27T20:59:52Z",
+        "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+        "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+        "model_loaded_utc": "2026-12-27T21:46:41Z",
+        "model_load_seconds": 20.008049927000684,
+        "context_length": 2048,
+        "model_file_sha256": "be5d9a656a51922f24f1f09a759cebb694e1f5d9728bf0ef9f8c972c5a0b5ef2",
+        "gpu_ids": [
+          0,
+          1
+        ],
+        "slots_per_gpu": 4,
+        "max_concurrent_requests": 8
+      }
+    },
+    {
+      "run_id": "eval-cases-heldout-r4-llama.cpp-qwen35-4b-q4km-comparison-only-ctx2048-p8-1798408311",
+      "dataset_name": "eval-cases-heldout-r4",
+      "prompt_version": "orp-llm-draft-v2",
+      "scorer_version": "orp-score-v2",
+      "started_utc": "2026-12-27T21:51:51.051471+00:00",
+      "runtime": "llama.cpp",
+      "runtime_version": "7b923e60af99239b876f33c192b736623ab573cf",
+      "runtime_info": {},
+      "base_url": "<redacted-tunnel-url>",
+      "model_tag_or_alias": "qwen35-4b-q4km-comparison-only",
+      "model_source_revision": "8d43d974efc48399cb58957ad49c8b26bf5a109c",
+      "model_license": "Apache-2.0",
+      "model_license_evidence": "{\"integrity_evidence\": \"pinned expected SHA-256\", \"license_source\": \"Hugging Face model-card metadata\", \"license_status\": \"Model-card metadata and repository evidence recorded at download. Legal review pending.\", \"model_card_license\": \"apache-2.0\", \"repository_license_verified\": false, \"upstream_file_sha256\": \"217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14\"}",
+      "model_metadata": {},
+      "model_file": "Qwen3.5-4B-Q4_K_M.gguf",
+      "model_file_size_bytes": 3032091584,
+      "model_file_sha256": "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14",
+      "context_length": 2048,
+      "decoding": {
+        "temperature": 0,
+        "seed": 42,
+        "max_output_tokens": 1024,
+        "format_constraint": "draft-type-specific JSON Schema"
+      },
+      "platform": "Kaggle T4 via authenticated HTTPS tunnel",
+      "os": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python_version": "3.12.3",
+      "cpu": "x86_64",
+      "hardware": {
+        "measurement_scope": "local client only; remote Kaggle GPU inventory is recorded under remote_server"
+      },
+      "cuda_visible_devices": null,
+      "repository_commit_sha": "00be0500c3346533ebe52183c4e543466fd440fc",
+      "dataset_sha256": "39d0334e91b96303bc27d096675378884ac4e7d063da66f4edcfa50acc302fdf",
+      "case_count": 288,
+      "request_concurrency": 8,
+      "dataset_validation_mode": "BENCHMARK",
+      "transport": {
+        "mode": "remote_authenticated_https_tunnel",
+        "latency_semantics": "client-observed end-to-end latency; includes tunnel/network/server queue"
+      },
+      "server_context_note": "Configure llama.cpp with this context length before the run.",
+      "status": "COMPLETED",
+      "warmup": {
+        "scored": false,
+        "max_output_tokens": 128,
+        "first_token_ms": 1412.5102950056316,
+        "total_ms": 2988.5942750115646,
+        "completion_reason": "stop",
+        "runtime_metadata": {
+          "usage": {
+            "completion_tokens": 92,
+            "prompt_tokens": 1096,
+            "total_tokens": 1188,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          }
+        }
+      },
+      "evaluation_performance": {
+        "new_rows": 288,
+        "wall_seconds": 417.39046313300787,
+        "rows_per_second": 0.690001390636049,
+        "request_concurrency": 8
+      },
+      "completed_case_rows": 288,
+      "failed_request_rows": 0,
+      "finished_utc": "2026-12-27T21:59:22.506063+00:00",
+      "transport_aborted": false,
+      "remote_server": {
+        "transport": "ngrok HTTPS authenticated tunnel",
+        "session_id": "2026-12-27T20:59:52Z",
+        "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+        "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+        "model_loaded_utc": "2026-12-27T21:51:48Z",
+        "model_load_seconds": 27.976362221999807,
+        "context_length": 2048,
+        "model_file_sha256": "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14",
+        "gpu_ids": [
+          0,
+          1
+        ],
+        "slots_per_gpu": 4,
+        "max_concurrent_requests": 8
+      }
+    },
+    {
+      "run_id": "eval-cases-heldout-r4-llama.cpp-gemma3-4b-q4km-comparison-only-ctx2048-p8-1798410598",
+      "dataset_name": "eval-cases-heldout-r4",
+      "prompt_version": "orp-llm-draft-v2",
+      "scorer_version": "orp-score-v2",
+      "started_utc": "2026-12-27T22:29:58.068546+00:00",
+      "runtime": "llama.cpp",
+      "runtime_version": "7b923e60af99239b876f33c192b736623ab573cf",
+      "runtime_info": {},
+      "base_url": "<redacted-tunnel-url>",
+      "model_tag_or_alias": "gemma3-4b-q4km-comparison-only",
+      "model_source_revision": "ab31416aceb30cd095cb34cc27eea120940964e4",
+      "model_license": "Gemma Terms of Use",
+      "model_license_evidence": "{\"integrity_evidence\": \"pinned expected SHA-256\", \"license_source\": \"Hugging Face model-card metadata\", \"license_status\": \"Gemma custom terms. Legal review pending.\", \"model_card_license\": \"gemma\", \"repository_license_verified\": false, \"upstream_file_sha256\": \"882e8d2db44dc554fb0ea5077cb7e4bc49e7342a1f0da57901c0802ea21a0863\"}",
+      "model_metadata": {},
+      "model_file": "gemma-3-4b-it-Q4_K_M.gguf",
+      "model_file_size_bytes": 2489757856,
+      "model_file_sha256": "882e8d2db44dc554fb0ea5077cb7e4bc49e7342a1f0da57901c0802ea21a0863",
+      "context_length": 2048,
+      "decoding": {
+        "temperature": 0,
+        "seed": 42,
+        "max_output_tokens": 1024,
+        "format_constraint": "draft-type-specific JSON Schema"
+      },
+      "platform": "Kaggle T4 via authenticated HTTPS tunnel",
+      "os": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python_version": "3.12.3",
+      "cpu": "x86_64",
+      "hardware": {
+        "measurement_scope": "local client only; remote Kaggle GPU inventory is recorded under remote_server"
+      },
+      "cuda_visible_devices": null,
+      "repository_commit_sha": "00be0500c3346533ebe52183c4e543466fd440fc",
+      "dataset_sha256": "39d0334e91b96303bc27d096675378884ac4e7d063da66f4edcfa50acc302fdf",
+      "case_count": 288,
+      "request_concurrency": 8,
+      "dataset_validation_mode": "BENCHMARK",
+      "transport": {
+        "mode": "remote_authenticated_https_tunnel",
+        "latency_semantics": "client-observed end-to-end latency; includes tunnel/network/server queue"
+      },
+      "server_context_note": "Configure llama.cpp with this context length before the run.",
+      "status": "COMPLETED",
+      "warmup": {
+        "scored": false,
+        "max_output_tokens": 128,
+        "first_token_ms": 1466.838619002374,
+        "total_ms": 3394.2013189953286,
+        "completion_reason": "length",
+        "runtime_metadata": {
+          "usage": {
+            "completion_tokens": 128,
+            "prompt_tokens": 1228,
+            "total_tokens": 1356,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          }
+        }
+      },
+      "evaluation_performance": {
+        "new_rows": 288,
+        "wall_seconds": 513.7003677940083,
+        "rows_per_second": 0.5606381035636844,
+        "request_concurrency": 8
+      },
+      "completed_case_rows": 288,
+      "failed_request_rows": 0,
+      "finished_utc": "2026-12-27T22:39:13.467674+00:00",
+      "transport_aborted": false,
+      "remote_server": {
+        "transport": "ngrok HTTPS authenticated tunnel",
+        "session_id": "2026-12-27T22:29:36Z",
+        "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+        "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+        "model_loaded_utc": "2026-12-27T22:29:36Z",
+        "model_load_seconds": 0.0,
+        "context_length": 2048,
+        "model_file_sha256": "882e8d2db44dc554fb0ea5077cb7e4bc49e7342a1f0da57901c0802ea21a0863",
+        "gpu_ids": [
+          0,
+          1
+        ],
+        "slots_per_gpu": 4,
+        "max_concurrent_requests": 8
+      }
+    },
+    {
+      "run_id": "eval-cases-heldout-r4-llama.cpp-qwen3-8b-q4km-comparison-only-ctx2048-p8-1798411212",
+      "dataset_name": "eval-cases-heldout-r4",
+      "prompt_version": "orp-llm-draft-v2",
+      "scorer_version": "orp-score-v2",
+      "started_utc": "2026-12-27T22:40:12.921796+00:00",
+      "runtime": "llama.cpp",
+      "runtime_version": "7b923e60af99239b876f33c192b736623ab573cf",
+      "runtime_info": {},
+      "base_url": "<redacted-tunnel-url>",
+      "model_tag_or_alias": "qwen3-8b-q4km-comparison-only",
+      "model_source_revision": "7c41481f57cb95916b40956ab2f0b139b296d974",
+      "model_license": "Apache-2.0",
+      "model_license_evidence": "{\"integrity_evidence\": \"pinned expected SHA-256\", \"license_repository_file\": \"LICENSE\", \"license_repository_file_sha256\": \"5de36594c10839788a8c589443a8ef9d8b8d17c65a1b5807206ae037fc36c6bd\", \"license_source\": \"Hugging Face repository terms file at resolved revision\", \"license_status\": \"Model-card metadata and repository evidence recorded at download. Legal review pending.\", \"model_card_license\": \"apache-2.0\", \"repository_license_verified\": true, \"upstream_file_sha256\": \"d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785\"}",
+      "model_metadata": {},
+      "model_file": "Qwen3-8B-Q4_K_M.gguf",
+      "model_file_size_bytes": 5027783488,
+      "model_file_sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+      "context_length": 2048,
+      "decoding": {
+        "temperature": 0,
+        "seed": 42,
+        "max_output_tokens": 1024,
+        "format_constraint": "draft-type-specific JSON Schema"
+      },
+      "platform": "Kaggle T4 via authenticated HTTPS tunnel",
+      "os": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python_version": "3.12.3",
+      "cpu": "x86_64",
+      "hardware": {
+        "measurement_scope": "local client only; remote Kaggle GPU inventory is recorded under remote_server"
+      },
+      "cuda_visible_devices": null,
+      "repository_commit_sha": "00be0500c3346533ebe52183c4e543466fd440fc",
+      "dataset_sha256": "39d0334e91b96303bc27d096675378884ac4e7d063da66f4edcfa50acc302fdf",
+      "case_count": 288,
+      "request_concurrency": 8,
+      "dataset_validation_mode": "BENCHMARK",
+      "transport": {
+        "mode": "remote_authenticated_https_tunnel",
+        "latency_semantics": "client-observed end-to-end latency; includes tunnel/network/server queue"
+      },
+      "server_context_note": "Configure llama.cpp with this context length before the run.",
+      "status": "COMPLETED",
+      "warmup": {
+        "scored": false,
+        "max_output_tokens": 128,
+        "first_token_ms": 1803.045476990519,
+        "total_ms": 4422.4074149969965,
+        "completion_reason": "stop",
+        "runtime_metadata": {
+          "usage": {
+            "completion_tokens": 80,
+            "prompt_tokens": 1089,
+            "total_tokens": 1169,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          }
+        }
+      },
+      "evaluation_performance": {
+        "new_rows": 288,
+        "wall_seconds": 533.7820051369927,
+        "rows_per_second": 0.5395461016451578,
+        "request_concurrency": 8
+      },
+      "completed_case_rows": 288,
+      "failed_request_rows": 0,
+      "finished_utc": "2026-12-27T22:49:52.313561+00:00",
+      "transport_aborted": false,
+      "remote_server": {
+        "transport": "ngrok HTTPS authenticated tunnel",
+        "session_id": "2026-12-27T22:29:36Z",
+        "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+        "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+        "model_loaded_utc": "2026-12-27T22:40:11Z",
+        "model_load_seconds": 56.04946685699906,
+        "context_length": 2048,
+        "model_file_sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+        "gpu_ids": [
+          0,
+          1
+        ],
+        "slots_per_gpu": 4,
+        "max_concurrent_requests": 8
+      }
+    },
+    {
+      "run_id": "eval-cases-heldout-r4-llama.cpp-granite33-8b-q4km-comparison-only-ctx2048-p8-1798411854",
+      "dataset_name": "eval-cases-heldout-r4",
+      "prompt_version": "orp-llm-draft-v2",
+      "scorer_version": "orp-score-v2",
+      "started_utc": "2026-12-27T22:50:54.807571+00:00",
+      "runtime": "llama.cpp",
+      "runtime_version": "7b923e60af99239b876f33c192b736623ab573cf",
+      "runtime_info": {},
+      "base_url": "<redacted-tunnel-url>",
+      "model_tag_or_alias": "granite33-8b-q4km-comparison-only",
+      "model_source_revision": "e40e9dd739c7be00fa965c16ce167088190ce114",
+      "model_license": "Apache-2.0",
+      "model_license_evidence": "{\"integrity_evidence\": \"pinned expected SHA-256\", \"license_source\": \"Hugging Face model-card metadata\", \"license_status\": \"Pinned revision includes IBM model-card Apache-2.0 metadata. Repository LICENSE verification and legal review remain pending.\", \"model_card_license\": \"apache-2.0\", \"repository_license_verified\": false, \"upstream_file_sha256\": \"77bcee066a76dcdd10d0d123c87e32c8ec2c74e31b6ffd87ebee49c9ac215dca\"}",
+      "model_metadata": {},
+      "model_file": "granite-3.3-8b-instruct-Q4_K_M.gguf",
+      "model_file_size_bytes": 4942873344,
+      "model_file_sha256": "77bcee066a76dcdd10d0d123c87e32c8ec2c74e31b6ffd87ebee49c9ac215dca",
+      "context_length": 2048,
+      "decoding": {
+        "temperature": 0,
+        "seed": 42,
+        "max_output_tokens": 1024,
+        "format_constraint": "draft-type-specific JSON Schema"
+      },
+      "platform": "Kaggle T4 via authenticated HTTPS tunnel",
+      "os": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python_version": "3.12.3",
+      "cpu": "x86_64",
+      "hardware": {
+        "measurement_scope": "local client only; remote Kaggle GPU inventory is recorded under remote_server"
+      },
+      "cuda_visible_devices": null,
+      "repository_commit_sha": "00be0500c3346533ebe52183c4e543466fd440fc",
+      "dataset_sha256": "39d0334e91b96303bc27d096675378884ac4e7d063da66f4edcfa50acc302fdf",
+      "case_count": 288,
+      "request_concurrency": 8,
+      "dataset_validation_mode": "BENCHMARK",
+      "transport": {
+        "mode": "remote_authenticated_https_tunnel",
+        "latency_semantics": "client-observed end-to-end latency; includes tunnel/network/server queue"
+      },
+      "server_context_note": "Configure llama.cpp with this context length before the run.",
+      "status": "COMPLETED",
+      "warmup": {
+        "scored": false,
+        "max_output_tokens": 128,
+        "first_token_ms": 2089.4764170079725,
+        "total_ms": 6485.172186003183,
+        "completion_reason": "length",
+        "runtime_metadata": {
+          "usage": {
+            "completion_tokens": 128,
+            "prompt_tokens": 1248,
+            "total_tokens": 1376,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          }
+        }
+      },
+      "evaluation_performance": {
+        "new_rows": 288,
+        "wall_seconds": 920.3963428770076,
+        "rows_per_second": 0.31290867486474294,
+        "request_concurrency": 8
+      },
+      "completed_case_rows": 288,
+      "failed_request_rows": 0,
+      "finished_utc": "2026-12-27T23:07:32.462398+00:00",
+      "transport_aborted": false,
+      "remote_server": {
+        "transport": "ngrok HTTPS authenticated tunnel",
+        "session_id": "2026-12-27T22:29:36Z",
+        "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+        "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+        "model_loaded_utc": "2026-12-27T22:50:53Z",
+        "model_load_seconds": 59.01630280499921,
+        "context_length": 2048,
+        "model_file_sha256": "77bcee066a76dcdd10d0d123c87e32c8ec2c74e31b6ffd87ebee49c9ac215dca",
+        "gpu_ids": [
+          0,
+          1
+        ],
+        "slots_per_gpu": 4,
+        "max_concurrent_requests": 8
+      }
+    }
+  ],
+  "disabled_llm_baseline": {
+    "status": "HARNESS_CONTRACT_ONLY",
+    "request_made": false,
+    "input_hash_unchanged": true,
+    "manual_fallback_contract_recorded": true,
+    "core_workflow_dependency": false,
+    "application_behavior_tested": false,
+    "limitation": "Phase 3 application code is absent; this records only the benchmark harness no-call and unchanged-input contract.",
+    "application_fallback_verification": "PENDING"
+  },
+  "manual_review": {
+    "arabic_review": "PENDING",
+    "egyptian_arabic_review": "PENDING",
+    "critical_failure_adjudication": "PENDING",
+    "review_edit_rate": null
+  },
+  "limitations": [
+    "The recorded Kaggle runs are represented by the archived result rows. No local 4 GB GPU measurement was performed.",
+    "A T4 16 GB result does not verify fit or latency on a 4 GB workstation GPU.",
+    "Synthetic authored phrasing does not represent real-user variance.",
+    "Gemma terms require separate legal review; benchmark inclusion is not an adoption approval."
+  ],
+  "remote_api_sessions": [
+    {
+      "session_id": "2026-12-27T19:45:58Z",
+      "model": "qwen25-1-5b-q4km",
+      "model_load_seconds": 5.348887370000284,
+      "gpu_inventory": "Tesla T4, 15360\nTesla T4, 15360",
+      "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+      "recorded_utc_epoch": 1798402001
+    },
+    {
+      "session_id": "2026-12-27T19:45:58Z",
+      "model": "qwen3-1-7b-q4km",
+      "model_load_seconds": 5.765074066999659,
+      "gpu_inventory": "Tesla T4, 15360\nTesla T4, 15360",
+      "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+      "recorded_utc_epoch": 1798402862
+    },
+    {
+      "session_id": "2026-12-27T20:22:26Z",
+      "model": "qwen3-1-7b-q4km",
+      "model_load_seconds": 7.814137532000132,
+      "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+      "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+      "gpu_ids": [
+        0,
+        1
+      ],
+      "slots_per_gpu": 4,
+      "recorded_utc_epoch": 1798403782
+    },
+    {
+      "session_id": "2026-12-27T20:23:15Z",
+      "model": "qwen35-2b-q4km",
+      "model_load_seconds": 8.251924398000483,
+      "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+      "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+      "gpu_ids": [
+        0,
+        1
+      ],
+      "slots_per_gpu": 4,
+      "recorded_utc_epoch": 1798404135
+    },
+    {
+      "session_id": "2026-12-27T20:23:15Z",
+      "model": "granite-33-2b-q4km",
+      "model_load_seconds": 8.89221797799928,
+      "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+      "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+      "gpu_ids": [
+        0,
+        1
+      ],
+      "slots_per_gpu": 4,
+      "recorded_utc_epoch": 1798404465
+    },
+    {
+      "session_id": "2026-12-27T20:23:15Z",
+      "model": "gemma3-1b-q4km",
+      "model_load_seconds": 6.906271654999728,
+      "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+      "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+      "gpu_ids": [
+        0,
+        1
+      ],
+      "slots_per_gpu": 4,
+      "recorded_utc_epoch": 1798404875
+    },
+    {
+      "session_id": "2026-12-27T20:23:15Z",
+      "model": "granite42-3b-q4km",
+      "model_load_seconds": 10.603792009999779,
+      "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+      "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+      "gpu_ids": [
+        0,
+        1
+      ],
+      "slots_per_gpu": 4,
+      "recorded_utc_epoch": 1798405181
+    },
+    {
+      "session_id": "2026-12-27T20:23:15Z",
+      "model": "granite41-3b-q4km",
+      "model_load_seconds": 10.422279573999731,
+      "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+      "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+      "gpu_ids": [
+        0,
+        1
+      ],
+      "slots_per_gpu": 4,
+      "recorded_utc_epoch": 1798405427
+    },
+    {
+      "session_id": "2026-12-27T20:59:52Z",
+      "model": "qwen35-2b-q4km",
+      "model_load_seconds": 8.616419900999972,
+      "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+      "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+      "gpu_ids": [
+        0,
+        1
+      ],
+      "slots_per_gpu": 4,
+      "recorded_utc_epoch": 1798407616
+    },
+    {
+      "session_id": "2026-12-27T20:59:52Z",
+      "model": "granite42-3b-q4km",
+      "model_load_seconds": 10.38994802200068,
+      "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+      "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+      "gpu_ids": [
+        0,
+        1
+      ],
+      "slots_per_gpu": 4,
+      "recorded_utc_epoch": 1798407639
+    },
+    {
+      "session_id": "2026-12-27T20:59:52Z",
+      "model": "granite41-3b-q4km",
+      "model_load_seconds": 10.090939440999136,
+      "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+      "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+      "gpu_ids": [
+        0,
+        1
+      ],
+      "slots_per_gpu": 4,
+      "recorded_utc_epoch": 1798407664
+    },
+    {
+      "session_id": "2026-12-27T20:59:52Z",
+      "model": "ministral3-3b-q4km",
+      "model_load_seconds": 14.851176509999277,
+      "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+      "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+      "gpu_ids": [
+        0,
+        1
+      ],
+      "slots_per_gpu": 4,
+      "recorded_utc_epoch": 1798407979
+    },
+    {
+      "session_id": "2026-12-27T20:59:52Z",
+      "model": "nemotron3-nano-4b-q4km-comparison-only",
+      "model_load_seconds": 20.008049927000684,
+      "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+      "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+      "gpu_ids": [
+        0,
+        1
+      ],
+      "slots_per_gpu": 4,
+      "recorded_utc_epoch": 1798408280
+    },
+    {
+      "session_id": "2026-12-27T20:59:52Z",
+      "model": "qwen35-4b-q4km-comparison-only",
+      "model_load_seconds": 27.976362221999807,
+      "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+      "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+      "gpu_ids": [
+        0,
+        1
+      ],
+      "slots_per_gpu": 4,
+      "recorded_utc_epoch": 1798408762
+    },
+    {
+      "session_id": "2026-12-27T22:29:36Z",
+      "model": "gemma3-4b-q4km-comparison-only",
+      "model_load_seconds": 0.0,
+      "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+      "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+      "gpu_ids": [
+        0,
+        1
+      ],
+      "slots_per_gpu": 4,
+      "recorded_utc_epoch": 1798411153
+    },
+    {
+      "session_id": "2026-12-27T22:29:36Z",
+      "model": "qwen3-8b-q4km-comparison-only",
+      "model_load_seconds": 56.04946685699906,
+      "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+      "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+      "gpu_ids": [
+        0,
+        1
+      ],
+      "slots_per_gpu": 4,
+      "recorded_utc_epoch": 1798411792
+    },
+    {
+      "session_id": "2026-12-27T22:29:36Z",
+      "model": "granite33-8b-q4km-comparison-only",
+      "model_load_seconds": 59.01630280499921,
+      "gpu_inventory": "0, Tesla T4, 15360\n1, Tesla T4, 15360",
+      "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+      "gpu_ids": [
+        0,
+        1
+      ],
+      "slots_per_gpu": 4,
+      "recorded_utc_epoch": 1798412852
+    }
+  ],
+  "artifact_storage": {
+    "results_file": "eval-results.jsonl.gz",
+    "encoding": "gzip-compressed UTF-8 JSONL",
+    "uncompressed_sha256": "3192fae116fa749151ae75ca793cc4ea8fc8004824db9ead1eb1249315ef4952",
+    "compressed_sha256": "252dc272a7a06d57919c57c8266f47792970ed7543f600031e2501274e84896d",
+    "uncompressed_bytes": 47838948,
+    "compressed_bytes": 1492993,
+    "local_uncompressed_file": "eval-results.jsonl",
+    "local_uncompressed_file_ignored": true
+  },
+  "previous_scorer_version": "orp-score-v2",
+  "rescored_note": "All 3,744 completed model_evaluation rows (154 error rows untouched) were rescored in place from archived raw_response values using orp-score-v3 (exact parameter matching, non-empty and expected-constraint-associated source quotes, non-empty ambiguity quotes, and narrative assigned_count/unassigned_count field binding). Original orp-score-v2 provenance is retained in previous_scorer_version on each rescored row.",
+  "results_archive": {
+    "path": "benchmarks/phase-2-llm/results/eval-results.jsonl.gz",
+    "size_bytes": 1492993,
+    "sha256": "252dc272a7a06d57919c57c8266f47792970ed7543f600031e2501274e84896d",
+    "record_count": 3898,
+    "uncompressed_tracked": false
+  },
+  "runtime_coverage": {
+    "llama_cpp_runs_completed": 13,
+    "ollama_runs_completed": 0,
+    "ollama_status": "DEFERRED_BY_OWNER_LLAMA_CPP_SELECTED_FOR_BENCHMARKING",
+    "owner_decision": {
+      "date": "2026-12-28",
+      "decision": "Use llama.cpp (llama-server) as the benchmark runtime; skip the separate Ollama comparison for this round.",
+      "rationale": "Ollama wraps llama.cpp. llama.cpp provides direct commit pinning, exact GGUF SHA-256 verification, dual-T4 parallel slot control, and strict JSON Schema handling. Re-running 13 candidates on Ollama is unnecessary while no model passes the selection gate. The evaluator retains Ollama support if a future deployment requires it."
+    }
+  }
+}
