@@ -44,6 +44,7 @@ See [`docs/planning-reference.md`](docs/planning-reference.md) for the consolida
 
 ## Documentation Map
 
+- **Phase 2 Benchmark Reference (Consolidated Evidence & Structure):** [`docs/benchmark-reference.md`](docs/benchmark-reference.md)
 - **Phase 2 Planning Context (Default for Planning & Pre-Implementation):** [`docs/planning-reference.md`](docs/planning-reference.md)
 - **Phase 1 Research Context:** [`docs/research-reference.md`](docs/research-reference.md)
 - **Coding Agent Instructions:** [`AGENTS.md`](AGENTS.md)
@@ -52,6 +53,11 @@ See [`docs/planning-reference.md`](docs/planning-reference.md) for the consolida
   - [`architecture.md`](planning/architecture.md) — Modular monolith components, architecture/sequence/deployment diagrams, state boundaries, security/privacy
   - [`data-and-api-contracts.md`](planning/data-and-api-contracts.md) — Logical ER model, canonical units, envelopes, status vocabularies, `/api/v1` resource map, invariants
   - [`benchmark-and-acceptance.md`](planning/benchmark-and-acceptance.md) — Solver/OSRM benchmarks, verifier mutation tests, security/AI/resource/E2E acceptance gates
+  - [`phase-2-decision-brief.md`](planning/phase-2-decision-brief.md) — Consolidated PR #7 / PR #9 evidence brief mapped to §10 owner decisions
+  - [`execution-event-policy.md`](planning/execution-event-policy.md) — Draft Stage 2 `ExecutionEvent` transition, role, and compensating-reversal policy
+- **Phase 2 Benchmarks (`benchmarks/`):**
+  - [`phase-2/README.md`](benchmarks/phase-2/README.md) — Solver (`solvers/`), OSRM matrix (`matrix/`), queue/outbox recovery (`queue/`), and env/lockfiles (`env/`)
+  - [`phase-2-llm/benchmark-guide.md`](benchmarks/phase-2-llm/benchmark-guide.md) — Optional `llama.cpp` LLM evaluation (`288` balanced EN/AR/EG/mixed cases, `orp-score-v3`)
 - **Technical Research (`research/`):**
   - [`operations-research-fundamentals.md`](research/operations-research-fundamentals.md) — OR fundamentals, LP/IP/MILP, NP-hardness, exact vs. heuristic methods
   - [`logistics-optimization-problems.md`](research/logistics-optimization-problems.md) — VRP, CVRP, VRPTW, optional visits, and heterogeneous fleet formulations

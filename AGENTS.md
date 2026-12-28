@@ -9,8 +9,9 @@ Before proposing, planning, or implementing changes:
 1. Read [`README.md`](README.md) for product vision, staged roadmap, and current status.
 2. Read this file (`AGENTS.md`) for engineering constraints, lifecycle gates, and delivery rules.
 3. Read [`docs/planning-reference.md`](docs/planning-reference.md) for the consolidated Phase 2 scope, architecture, data/API contracts, acceptance plan, and open owner gates.
-4. Read [`docs/research-reference.md`](docs/research-reference.md) when you need the consolidated Phase 1 research context.
-5. Consult **only the specific document(s)** in `planning/` or `research/` needed for your current task (do not load all planning and research files by default).
+4. Read [`docs/benchmark-reference.md`](docs/benchmark-reference.md) for consolidated Phase 2 benchmark structure, findings, git-hygiene rules, and reproduction paths (`benchmarks/phase-2/` and `benchmarks/phase-2-llm/`).
+5. Read [`docs/research-reference.md`](docs/research-reference.md) when you need the consolidated Phase 1 research context.
+6. Consult **only the specific document(s)** in `planning/`, `benchmarks/`, or `research/` needed for your current task (do not load all planning, benchmark, and research files by default).
 
 ## 2. Project Direction & Evidence Honesty
 
@@ -26,7 +27,7 @@ Before proposing, planning, or implementing changes:
 Follow these phases in order:
 
 1. **Research & Discovery** — Desk research documented in `research/` and consolidated in [`docs/research-reference.md`](docs/research-reference.md).
-2. **Planning & Architecture** *(Baseline Documented — Open Gates & Benchmarks Pending)* — Scope, architecture, contracts, and acceptance plans live in [`planning/`](planning/) and [`docs/planning-reference.md`](docs/planning-reference.md). **Do NOT begin Phase 3 application implementation** until the owner resolves the open gates in `planning/product-scope-and-plan.md` §10 and authorizes Phase 3 (or explicitly authorizes isolated Phase 2 benchmark prototypes).
+2. **Planning & Architecture** *(Baseline & Initial Benchmarks Documented — Open §10 Gates Pending)* — Scope, architecture, contracts, and acceptance plans live in [`planning/`](planning/) and [`docs/planning-reference.md`](docs/planning-reference.md); measured solver/OSRM/queue/LLM benchmark evidence lives in [`benchmarks/`](benchmarks/) and [`docs/benchmark-reference.md`](docs/benchmark-reference.md). **Do NOT begin Phase 3 application implementation** until the owner resolves the open gates in `planning/product-scope-and-plan.md` §10 and authorizes Phase 3 (or explicitly authorizes isolated Phase 2 benchmark prototypes).
 3. **Implementation** — Build the approved platform in stages (Stage 1 → Stage 2 → Stage 3).
 4. **Evaluation & Improvement** — Execute mathematical verifier mutation checks, solver/matrix benchmarks, security/tenant tests, E2E acceptance, and post-completion commercial readiness.
 
@@ -60,6 +61,13 @@ Consult the specific file(s) needed for your task:
   - Logical components, Mermaid flows, worker topology, state/security boundaries → [`planning/architecture.md`](planning/architecture.md)
   - Entities, canonical units, envelopes, status enums, `/api/v1` endpoints, invariants → [`planning/data-and-api-contracts.md`](planning/data-and-api-contracts.md)
   - Solver/OSRM benchmark protocol, verifier mutation suite, acceptance tests → [`planning/benchmark-and-acceptance.md`](planning/benchmark-and-acceptance.md)
+- **Phase 2 Benchmarks (`benchmarks/`, consolidated in [`docs/benchmark-reference.md`](docs/benchmark-reference.md)):**
+  - Owner §10 decision brief & Stage 2 `ExecutionEvent` draft → [`planning/phase-2-decision-brief.md`](planning/phase-2-decision-brief.md), [`planning/execution-event-policy.md`](planning/execution-event-policy.md)
+  - Environment setup, lockfiles, OSRM/service checks → `benchmarks/phase-2/env/` ([`README.md`](benchmarks/phase-2/README.md))
+  - OSRM road-matrix harness & results → `benchmarks/phase-2/matrix/`, [`road-matrix-report.md`](benchmarks/phase-2/results/matrix/road-matrix-report.md)
+  - Solver comparison, verifier & results → `benchmarks/phase-2/solvers/`, [`solver-report.md`](benchmarks/phase-2/results/solvers/solver-report.md)
+  - Queue integration & PostgreSQL/Valkey outbox recovery → `benchmarks/phase-2/queue/`, [`queue-report.md`](benchmarks/phase-2/results/queue/queue-report.md), [`queue-recovery-report.md`](benchmarks/phase-2/results/queue/queue-recovery-report.md)
+  - Optional local LLM evaluation (`llama.cpp`, `orp-score-v3`) → `benchmarks/phase-2-llm/`, [`benchmark-guide.md`](benchmarks/phase-2-llm/benchmark-guide.md)
 - **Phase 1 Technical Research (`research/`):**
   - OR fundamentals, LP/IP/MILP, and routing math (VRP/CVRP/VRPTW) → [`research/operations-research-fundamentals.md`](research/operations-research-fundamentals.md), [`research/logistics-optimization-problems.md`](research/logistics-optimization-problems.md)
   - Solver selection, metaheuristics, and open-source licensing → [`research/optimization-algorithms-solvers.md`](research/optimization-algorithms-solvers.md)

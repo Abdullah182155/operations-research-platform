@@ -19,10 +19,10 @@ measure cairo-clip "$root/runtime/bin/osmium" extract --strategy complete_ways \
   --bbox 31.10,29.90,31.55,30.25 "$run/egypt/egypt.osm.pbf" -o "$run/cairo/cairo.osm.pbf"
 for region in cairo egypt; do
   graph="$run/$region/$region"
-  measure "$region-extract" bash "$dir/osrm-command.sh" osrm-extract --threads 2 \
+  measure "$region-extract" bash "$dir/../env/osrm-command.sh" osrm-extract --threads 2 \
     -p "$root/osrm-image/opt/car.lua" "$graph.osm.pbf"
-  measure "$region-partition" bash "$dir/osrm-command.sh" osrm-partition --threads 2 "$graph.osrm"
-  measure "$region-customize" bash "$dir/osrm-command.sh" osrm-customize --threads 2 "$graph.osrm"
+  measure "$region-partition" bash "$dir/../env/osrm-command.sh" osrm-partition --threads 2 "$graph.osrm"
+  measure "$region-customize" bash "$dir/../env/osrm-command.sh" osrm-customize --threads 2 "$graph.osrm"
   find "$run/$region" -maxdepth 1 -type f -name '*.osrm*' -printf '%s\n' | \
     awk '{sum += $1} END {printf "%.0f\n", sum}' > "$run/$region-graph-bytes.txt"
 done

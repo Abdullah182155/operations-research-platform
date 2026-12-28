@@ -1,6 +1,6 @@
 # Queue integration benchmark
 
-Ran on the WSL2 environment recorded in [the environment record](../README.md), with one prefork worker and concurrency 1. [Raw results](queue-results.json) record versions and outcomes.
+Ran on the WSL2 environment recorded in [the environment record](../../README.md), with one prefork worker and concurrency 1. [Raw results](queue-results.json) record versions and outcomes.
 
 | Check | Observed result |
 | --- | --- |
@@ -23,19 +23,21 @@ Use the tested redis:// scheme with redis-py 8.2.1, Kombu 5.7.0, Celery 5.7.0 an
 
 The broker restart used an empty, nonpersistent broker and submitted a new task afterward. Survival of queued messages across broker loss was not tested. The task uses a synthetic result and a single worker; application-level side effects and concurrent workers remain untested.
 
-## Pending acceptance cases
+## Pending acceptance cases (updated 2026-12-28)
 
-- Pre-committed `QUEUED` run and durable outbox row followed by publish failure or a crash, then reconciliation and retry with the same `run_id` and `idempotency_key`.
-- Atomic `QUEUED` state guard on worker claim and redelivery after `DONE`, with no duplicate result, approval or KPI effects.
-- A queued message across broker restart, including recovery when the broker loses it.
+All three recovery semantics below have now been **verified in isolation against real PostgreSQL 16.16 + real Valkey 7.2.14** using a stdlib RESP2 transport — see [`queue-recovery-report.md`](queue-recovery-report.md) and [`queue-recovery-results.json`](queue-recovery-results.json):
 
-The synthetic worker currently increments attempts on conflict and is not evidence of the production state guard. These cases remain pending before Phase 3 authorization.
+- **Verified (Postgres + Valkey, direct RESP2):** Pre-committed `QUEUED` run + durable `job_outbox` row followed by publish failure and reconciliation with the same `run_id` / `idempotency_key`.
+- **Verified (Postgres + Valkey, direct RESP2):** Atomic `QUEUED → VALIDATING` state guard on worker claim, client `Idempotency-Key` replay, duplicate pre-claim delivery, and post-`COMPLETED` redelivery with zero duplicate `plan_versions`, `approvals`, or `plan_kpis`.
+- **Verified (Postgres + Valkey, direct RESP2):** Queued message survival across AOF-persistent Valkey restart and stale-`QUEUED` reconciliation recovery after nonpersistent broker loss.
+
+**Still pending before production freeze:** The synthetic `queue-benchmark.py` Celery worker above has not yet been updated to run these three cases over the pinned `celery==5.7.0`, `kombu==5.7.0`, `redis==8.2.1`, and `Valkey 9.2.2` stack (with multi-worker race testing).
 
 ## Reproduce
 
 Activate the Phase 2 environment in WSL, then run
 
     source ~/.local/share/orp-phase2/venv/bin/activate
-    python benchmarks/phase-2/queue-benchmark.py
+    python benchmarks/phase-2/queue/queue-benchmark.py
 
 The harness starts private local services, stops them afterward and leaves logs and the isolated database under the benchmark root in a new queue-* directory.

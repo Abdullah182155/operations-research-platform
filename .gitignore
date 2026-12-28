@@ -41,3 +41,11 @@ build/
 /benchmarks/phase-2-llm/results/cloud-output/
 /benchmarks/phase-2-llm/results/local-run/
 /benchmarks/phase-2-llm/results/eval-results.jsonl
+
+# Local benchmark logs and ephemeral run directories
+/benchmarks/**/*.log
+/benchmarks/**/*.tmp
+/benchmarks/**/queue-*/
+/benchmarks/**/solver-runs/
+/benchmarks/**/matrix-runs/
+/benchmarks/**/tmp/
