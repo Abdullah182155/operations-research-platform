@@ -52,6 +52,10 @@ See [`docs/planning-reference.md`](docs/planning-reference.md) for the consolida
   - [`architecture.md`](planning/architecture.md) — Modular monolith components, architecture/sequence/deployment diagrams, state boundaries, security/privacy
   - [`data-and-api-contracts.md`](planning/data-and-api-contracts.md) — Logical ER model, canonical units, envelopes, status vocabularies, `/api/v1` resource map, invariants
   - [`benchmark-and-acceptance.md`](planning/benchmark-and-acceptance.md) — Solver/OSRM benchmarks, verifier mutation tests, security/AI/resource/E2E acceptance gates
+  - [`phase-2-decision-brief.md`](planning/phase-2-decision-brief.md) — Consolidated PR #7 / PR #9 evidence brief mapped to §10 owner decisions
+  - [`execution-event-policy.md`](planning/execution-event-policy.md) — Draft Stage 2 `ExecutionEvent` transition, role, and compensating-reversal policy
+- **Phase 2 Benchmarks (`benchmarks/`):**
+  - [`benchmarks/README.md`](benchmarks/README.md) — Index of solver/OSRM/queue (`phase-2/`) and optional LLM (`phase-2-llm/`) harnesses and reports
 - **Technical Research (`research/`):**
   - [`operations-research-fundamentals.md`](research/operations-research-fundamentals.md) — OR fundamentals, LP/IP/MILP, NP-hardness, exact vs. heuristic methods
   - [`logistics-optimization-problems.md`](research/logistics-optimization-problems.md) — VRP, CVRP, VRPTW, optional visits, and heterogeneous fleet formulations

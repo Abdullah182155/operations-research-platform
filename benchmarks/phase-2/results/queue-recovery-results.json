@@ -1,0 +1,88 @@
+{
+  "benchmark": "phase-2-queue-recovery",
+  "transport": "stdlib-resp2-direct-valkey",
+  "celery_tested": false,
+  "scope_note": "Validates PostgreSQL durable outbox, reconciliation sweep, atomic QUEUED state guard, and Valkey restart survival/loss recovery using real PostgreSQL + real Valkey. Does NOT replace rerunning with pinned Celery 5.7.0 / Kombu 5.7.0 / redis-py 8.2.1 / Valkey 9.2.2.",
+  "postgres_version": "PostgreSQL 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit",
+  "valkey_version": "Server v=7.2.14 sha=00000000:0 malloc=jemalloc-5.3.0 bits=64 build=f00e43c83b3025b1",
+  "tests": {
+    "outbox_publish_failure_recovery": {
+      "passed": true,
+      "publish_failed_while_broker_down": true,
+      "reconciled_count": 1,
+      "before_recovery": {
+        "status": "QUEUED",
+        "claim_attempts": 0,
+        "broker_enqueued": false,
+        "publish_attempts": 0,
+        "outbox_published": false,
+        "plan_versions": 0,
+        "approvals": 0,
+        "kpi_rows": 0
+      },
+      "after_recovery": {
+        "status": "COMPLETED",
+        "claim_attempts": 1,
+        "broker_enqueued": true,
+        "publish_attempts": 1,
+        "outbox_published": true,
+        "plan_versions": 1,
+        "approvals": 1,
+        "kpi_rows": 1
+      }
+    },
+    "atomic_queued_guard_and_duplicate_delivery": {
+      "passed": true,
+      "client_replay_same_run_id": true,
+      "planning_run_rows_for_key": 1,
+      "worker_actions": [
+        "COMPLETED",
+        "IGNORED_BY_ATOMIC_GUARD",
+        "IGNORED_BY_ATOMIC_GUARD"
+      ],
+      "final_state": {
+        "status": "COMPLETED",
+        "claim_attempts": 1,
+        "broker_enqueued": true,
+        "publish_attempts": 1,
+        "outbox_published": true,
+        "plan_versions": 1,
+        "approvals": 1,
+        "kpi_rows": 1
+      }
+    },
+    "queued_message_survives_persistent_restart": {
+      "passed": true,
+      "appendonly": "yes (appendfsync always)",
+      "queue_len_after_restart": 1,
+      "worker_action": "COMPLETED",
+      "final_state": {
+        "status": "COMPLETED",
+        "claim_attempts": 1,
+        "broker_enqueued": true,
+        "publish_attempts": 1,
+        "outbox_published": true,
+        "plan_versions": 1,
+        "approvals": 1,
+        "kpi_rows": 1
+      }
+    },
+    "broker_loss_stale_queued_reconciliation": {
+      "passed": true,
+      "queue_len_after_nonpersistent_restart": 0,
+      "reconciled_count": 1,
+      "worker_action": "COMPLETED",
+      "final_state": {
+        "status": "COMPLETED",
+        "claim_attempts": 1,
+        "broker_enqueued": true,
+        "publish_attempts": 2,
+        "outbox_published": true,
+        "plan_versions": 1,
+        "approvals": 1,
+        "kpi_rows": 1
+      }
+    }
+  },
+  "passed": true
+}
