@@ -237,6 +237,348 @@ function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number)
   return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 1.28);
 }
 
+function normalizeToken(value: string | number | boolean | null | undefined): string {
+  return String(value ?? '').trim().toLowerCase();
+}
+
+function resolveOrderImportEntities(
+  accepted: Record<string, string | number | boolean | null>
+): {
+  customer: Customer | null;
+  location: Location | null;
+  depot: Depot | null;
+} {
+  const custToken = normalizeToken(accepted.customer_reference);
+  const customer = custToken
+    ? db.customers.find(
+        (c) =>
+          normalizeToken(c.external_reference) === custToken ||
+          normalizeToken(c.id) === custToken ||
+          normalizeToken(c.display_name) === custToken ||
+          c.display_name.split(' / ').some((part) => normalizeToken(part) === custToken)
+      ) ?? null
+    : null;
+
+  const locToken = normalizeToken(accepted.location_label);
+  // Never match a location from another customer when the customer itself is unmatched.
+  const candidateLocations = customer
+    ? db.locations.filter((l) => l.customer_id === customer.id)
+    : [];
+  const location = locToken
+    ? candidateLocations.find(
+        (l) =>
+          normalizeToken(l.id) === locToken ||
+          normalizeToken(l.label) === locToken ||
+          l.label.split(' / ').some((part) => normalizeToken(part) === locToken)
+      ) ?? null
+    : null;
+
+  const depotToken = normalizeToken(accepted.depot_reference);
+  const depot = depotToken
+    ? db.depots.find(
+        (d) =>
+          normalizeToken(d.reference) === depotToken || normalizeToken(d.id) === depotToken
+      ) ?? null
+    : null;
+
+  return { customer, location, depot };
+}
+
+function parseFiniteNonNegativeNumber(
+  raw: string | number | boolean | null | undefined
+): number | null {
+  const text = String(raw ?? '').trim();
+  if (!text) return null;
+  const num = Number(text);
+  if (!Number.isFinite(num) || num < 0) return null;
+  return num;
+}
+
+function parseBooleanFlag(
+  raw: string | number | boolean | null | undefined
+): boolean | null {
+  if (typeof raw === 'boolean') return raw;
+  const text = String(raw ?? '').trim().toLowerCase();
+  if (!text) return null;
+  if (text === 'true' || text === '1' || text === 'yes') return true;
+  if (text === 'false' || text === '0' || text === 'no') return false;
+  return null;
+}
+
+function isValidLocalDateTime(value: string): boolean {
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6] ?? '0');
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) {
+    return false;
+  }
+  const check = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  return (
+    check.getUTCFullYear() === year &&
+    check.getUTCMonth() === month - 1 &&
+    check.getUTCDate() === day &&
+    check.getUTCHours() === hour &&
+    check.getUTCMinutes() === minute &&
+    check.getUTCSeconds() === second
+  );
+}
+
+function validateOrderImportRow(
+  acceptedInput: Record<string, string | number | boolean | null>,
+  columnMap: Record<string, string>,
+  duplicateCandidate: ImportRow['duplicate_candidate'],
+  requireEntities = true
+): {
+  accepted: Record<string, string | number | boolean | null>;
+  findings: ImportRow['findings'];
+} {
+  const accepted: Record<string, string | number | boolean | null> = { ...acceptedInput };
+  const findings: ImportRow['findings'] = [];
+
+  const wtRaw = String(accepted.weight_kg ?? '').trim();
+  const wtNum = parseFiniteNonNegativeNumber(accepted.weight_kg);
+  if (wtNum === null) {
+    findings.push({
+      column: columnMap.weight_kg ?? 'weight_kg',
+      field: 'weight_kg',
+      original_value: wtRaw,
+      code: wtRaw ? 'UNKNOWN_UNIT' : 'REQUIRED_FIELD',
+      message: 'Weight in canonical kg must be a finite non-negative number.',
+    });
+  } else {
+    accepted.weight_kg = wtNum;
+  }
+
+  const volRaw = String(accepted.volume_m3 ?? '').trim();
+  const volRequired = db.company.active_dimensions.includes('volume');
+  if (volRaw || volRequired) {
+    const volNum = parseFiniteNonNegativeNumber(accepted.volume_m3);
+    if (volNum === null) {
+      findings.push({
+        column: columnMap.volume_m3 ?? 'volume_m3',
+        field: 'volume_m3',
+        original_value: volRaw,
+        code: volRaw ? 'INVALID_NUMBER' : 'REQUIRED_FIELD',
+        message: 'Volume in canonical m³ must be a finite non-negative number.',
+      });
+    } else {
+      accepted.volume_m3 = volNum;
+    }
+  }
+
+  const wtTypeRaw = String(accepted.window_type ?? '').trim();
+  const wtType = wtTypeRaw.toUpperCase();
+  if (wtType !== 'HARD' && wtType !== 'SOFT') {
+    findings.push({
+      column: columnMap.window_type ?? 'window_type',
+      field: 'window_type',
+      original_value: wtTypeRaw,
+      code: wtTypeRaw ? 'INVALID_WINDOW_TYPE' : 'MISSING_WINDOW_TYPE',
+      message: 'Explicit window_type (HARD or SOFT) is required.',
+    });
+  } else {
+    accepted.window_type = wtType;
+  }
+
+  const modeRaw = String(accepted.assignment_mode ?? '').trim();
+  if (modeRaw) {
+    const mode = modeRaw.toUpperCase();
+    if (mode !== 'MANDATORY' && mode !== 'OPTIONAL') {
+      findings.push({
+        column: columnMap.assignment_mode ?? 'assignment_mode',
+        field: 'assignment_mode',
+        original_value: modeRaw,
+        code: 'INVALID_ASSIGNMENT_MODE',
+        message: 'assignment_mode must be MANDATORY or OPTIONAL.',
+      });
+    } else {
+      accepted.assignment_mode = mode;
+    }
+  }
+
+  const winStart = String(accepted.window_earliest_local ?? '').trim();
+  const winEnd = String(accepted.window_latest_local ?? '').trim();
+  const winStartValid = !winStart || isValidLocalDateTime(winStart);
+  const winEndValid = !winEnd || isValidLocalDateTime(winEnd);
+  if (!winStartValid) {
+    findings.push({
+      column: columnMap.window_earliest_local ?? 'window_earliest_local',
+      field: 'window_earliest_local',
+      original_value: winStart,
+      code: 'INVALID_TIME_WINDOW',
+      message: 'window_earliest_local must be a valid local ISO datetime (YYYY-MM-DDTHH:mm).',
+    });
+  }
+  if (!winEndValid) {
+    findings.push({
+      column: columnMap.window_latest_local ?? 'window_latest_local',
+      field: 'window_latest_local',
+      original_value: winEnd,
+      code: 'INVALID_TIME_WINDOW',
+      message: 'window_latest_local must be a valid local ISO datetime (YYYY-MM-DDTHH:mm).',
+    });
+  }
+  if (winStart && winEnd && winStartValid && winEndValid && winStart > winEnd) {
+    findings.push({
+      column: columnMap.window_earliest_local ?? 'window_earliest_local',
+      field: 'window_earliest_local',
+      original_value: `${winStart} – ${winEnd}`,
+      code: 'INVALID_TIME_WINDOW',
+      message: 'Earliest time-window timestamp must be less than or equal to latest.',
+    });
+  }
+
+  if (wtType === 'SOFT') {
+    const uncappedRaw = accepted.uncapped_lateness;
+    const uncappedBool = parseBooleanFlag(uncappedRaw);
+    const maxLateRaw = String(accepted.max_allowed_lateness_seconds ?? '').trim();
+    const maxLateNum = parseFiniteNonNegativeNumber(accepted.max_allowed_lateness_seconds);
+    const penaltyRaw = String(accepted.lateness_penalty_rate ?? '').trim();
+    const penaltyNum = parseFiniteNonNegativeNumber(accepted.lateness_penalty_rate);
+
+    if (uncappedBool !== null) {
+      accepted.uncapped_lateness = uncappedBool;
+    } else if (String(uncappedRaw ?? '').trim() !== '') {
+      findings.push({
+        column: columnMap.uncapped_lateness ?? 'uncapped_lateness',
+        field: 'uncapped_lateness',
+        original_value: String(uncappedRaw ?? ''),
+        code: 'INVALID_BOOLEAN',
+        message: 'uncapped_lateness must be true or false.',
+      });
+    }
+
+    if (uncappedBool !== true) {
+      if (maxLateNum === null) {
+        findings.push({
+          column: columnMap.max_allowed_lateness_seconds ?? 'max_allowed_lateness_seconds',
+          field: 'max_allowed_lateness_seconds',
+          original_value: maxLateRaw,
+          code: maxLateRaw ? 'INVALID_NUMBER' : 'REQUIRED_FIELD',
+          message: 'SOFT windows require explicit max_allowed_lateness_seconds (>= 0) or uncapped_lateness=true.',
+        });
+      } else {
+        accepted.max_allowed_lateness_seconds = maxLateNum;
+      }
+    } else {
+      accepted.max_allowed_lateness_seconds = null;
+    }
+
+    if (penaltyNum === null) {
+      findings.push({
+        column: columnMap.lateness_penalty_rate ?? 'lateness_penalty_rate',
+        field: 'lateness_penalty_rate',
+        original_value: penaltyRaw,
+        code: penaltyRaw ? 'INVALID_NUMBER' : 'REQUIRED_FIELD',
+        message: 'SOFT windows require an explicit finite non-negative lateness_penalty_rate.',
+      });
+    } else {
+      accepted.lateness_penalty_rate = penaltyNum;
+    }
+  }
+
+  if (requireEntities) {
+    const { customer, location, depot } = resolveOrderImportEntities(accepted);
+    if (!customer) {
+      const custRaw = String(accepted.customer_reference ?? '').trim();
+      findings.push({
+        column: columnMap.customer_reference ?? 'customer_reference',
+        field: 'customer_reference',
+        original_value: custRaw,
+        code: custRaw ? 'UNMATCHED_CUSTOMER' : 'REQUIRED_FIELD',
+        message: custRaw
+          ? `Customer "${custRaw}" did not match any existing company customer.`
+          : 'Customer reference is required to commit an imported order.',
+      });
+    }
+    if (!location) {
+      const locRaw = String(accepted.location_label ?? '').trim();
+      findings.push({
+        column: columnMap.location_label ?? 'location_label',
+        field: 'location_label',
+        original_value: locRaw,
+        code: locRaw ? 'UNMATCHED_LOCATION' : 'REQUIRED_FIELD',
+        message: locRaw
+          ? `Location "${locRaw}" did not match any confirmed/known location for the matched customer.`
+          : 'Delivery location label is required to commit an imported order.',
+      });
+    }
+    if (!depot) {
+      const depRaw = String(accepted.depot_reference ?? '').trim();
+      findings.push({
+        column: columnMap.depot_reference ?? 'depot_reference',
+        field: 'depot_reference',
+        original_value: depRaw,
+        code: depRaw ? 'UNMATCHED_DEPOT' : 'REQUIRED_FIELD',
+        message: depRaw
+          ? `Depot "${depRaw}" did not match any existing company depot.`
+          : 'Fixed source depot reference is required to commit an imported order.',
+      });
+    }
+  }
+
+  if (duplicateCandidate && duplicateCandidate.resolution === 'UNRESOLVED') {
+    const refVal = String(accepted.external_reference ?? duplicateCandidate.existing_external_reference ?? '').trim();
+    findings.push({
+      column: columnMap.external_reference ?? 'external_reference',
+      field: 'external_reference',
+      original_value: refVal,
+      code: 'POSSIBLE_DUPLICATE',
+      message: `Matches open order ${duplicateCandidate.existing_order_id} (${duplicateCandidate.existing_requested_date}, ${duplicateCandidate.existing_status}). No auto-merge.`,
+    });
+  }
+
+  return { accepted, findings };
+}
+
+/** Independently replays every route from raw domain records (depots, locations, orders)
+ * to recompute total road-proxy distance + SOFT lateness penalty without reusing solver totals.
+ */
+export function recomputeObjectiveFromInputs(routes: PlanRoute[]): number {
+  let total = 0;
+  for (const rt of routes) {
+    const depot = db.depots.find((d) => d.id === rt.depot_id);
+    if (!depot) continue;
+    let prevLat = depot.latitude;
+    let prevLon = depot.longitude;
+    let cursorMs = new Date(rt.depot_departure_utc).getTime();
+
+    for (const stop of rt.stops) {
+      const order = db.orders.find((o) => o.id === stop.order_id);
+      const loc = order ? db.locations.find((l) => l.id === order.delivery_location_id) : undefined;
+      const lat = loc?.latitude ?? stop.latitude;
+      const lon = loc?.longitude ?? stop.longitude;
+      const legDist = haversineMeters(prevLat, prevLon, lat, lon);
+      const legSec = Math.max(300, Math.round(legDist / 11.5));
+      cursorMs += legSec * 1000;
+      total += legDist;
+
+      if (order) {
+        const earliestMs = new Date(order.window_earliest_utc).getTime();
+        const latestMs = new Date(order.window_latest_utc).getTime();
+        if (cursorMs < earliestMs) cursorMs = earliestMs;
+        if (order.window_type === 'SOFT' && cursorMs > latestMs) {
+          const lateSec = Math.round((cursorMs - latestMs) / 1000);
+          total += lateSec * (order.lateness_penalty_rate ?? 0);
+        }
+        cursorMs += (order.service_duration_override_seconds ?? db.company.default_service_duration_seconds) * 1000;
+        prevLat = lat;
+        prevLon = lon;
+      } else {
+        prevLat = lat;
+        prevLon = lon;
+      }
+    }
+    total += haversineMeters(prevLat, prevLon, depot.latitude, depot.longitude);
+  }
+  return total;
+}
+
 function buildSyntheticPlan(
   runId: string,
   versionId: string,
@@ -323,6 +665,12 @@ function buildSyntheticPlan(
   let totalDur = 0;
   let totalLate = 0;
   let totalPenalty = 0;
+  const hardTwViolations: string[] = [];
+  const softTwCapViolations: string[] = [];
+  const maxDurationViolations: string[] = [];
+  const shiftBoundViolations: string[] = [];
+  const capacityViolations: string[] = [];
+  const depotViolations: string[] = [];
 
   for (const rv of resolvedVehicles) {
     const orders = assignedByVehicle.get(rv.vehicle.id) ?? [];
@@ -330,9 +678,20 @@ function buildSyntheticPlan(
     const depot = db.depots.find((d) => d.id === rv.vehicle.depot_id);
     if (!depot) continue;
 
+    const shiftStartResolved = resolveLocalToUtcIso(
+      `${payload.requested_date}T${rv.workWindow.start_hhmm}`,
+      db.company.timezone
+    );
+    const shiftEndResolved = resolveLocalToUtcIso(
+      `${payload.requested_date}T${rv.workWindow.end_hhmm}`,
+      db.company.timezone
+    );
+    const shiftStartMs = new Date(shiftStartResolved.utcIso).getTime();
+    const shiftEndMs = new Date(shiftEndResolved.utcIso).getTime();
+
     let prevLat = depot.latitude;
     let prevLon = depot.longitude;
-    let curEpoch = new Date(`${payload.requested_date}T06:00:00Z`).getTime();
+    let curEpoch = shiftStartMs;
     let cumW = 0;
     let cumV = 0;
     let rtDist = 0;
@@ -343,6 +702,9 @@ function buildSyntheticPlan(
     let rtPenalty = 0;
 
     const stops = orders.map((o, idx) => {
+      if (o.source_depot_id !== depot.id) {
+        depotViolations.push(`${o.id} (expected depot ${o.source_depot_reference}, routed from ${depot.reference})`);
+      }
       const loc = db.locations.find((l) => l.id === o.delivery_location_id);
       const lat = loc?.latitude ?? depot.latitude + 0.02 * (idx + 1);
       const lon = loc?.longitude ?? depot.longitude + 0.02 * (idx + 1);
@@ -358,11 +720,19 @@ function buildSyntheticPlan(
         curEpoch = earliestMs;
       }
       const startIso = new Date(curEpoch).toISOString();
-      const latenessSec =
-        o.window_type === 'SOFT' && curEpoch > latestMs
-          ? Math.round((curEpoch - latestMs) / 1000)
-          : 0;
-      const penalty = latenessSec * (o.lateness_penalty_rate ?? 0);
+      const latenessSec = curEpoch > latestMs ? Math.round((curEpoch - latestMs) / 1000) : 0;
+      if (o.window_type === 'HARD' && latenessSec > 0) {
+        hardTwViolations.push(`${o.id} (${latenessSec}s late on HARD window)`);
+      } else if (
+        o.window_type === 'SOFT' &&
+        !o.uncapped_lateness &&
+        o.max_allowed_lateness_seconds !== null &&
+        latenessSec > o.max_allowed_lateness_seconds
+      ) {
+        softTwCapViolations.push(`${o.id} (${latenessSec}s > cap ${o.max_allowed_lateness_seconds}s)`);
+      }
+      const penalty =
+        o.window_type === 'SOFT' ? latenessSec * (o.lateness_penalty_rate ?? 0) : 0;
       const svcSec = o.service_duration_override_seconds ?? db.company.default_service_duration_seconds;
       curEpoch += svcSec * 1000;
       const departIso = new Date(curEpoch).toISOString();
@@ -408,7 +778,30 @@ function buildSyntheticPlan(
     rtDist += retDist;
     rtDrive += retSec;
     const rtDur = rtDrive + rtWait + rtService;
-    const returnIso = new Date(curEpoch + retSec * 1000).toISOString();
+    const returnMs = curEpoch + retSec * 1000;
+    const returnIso = new Date(returnMs).toISOString();
+
+    if (rv.maxDuration > 0 && rtDur > rv.maxDuration) {
+      maxDurationViolations.push(`${rv.vehicle.reference} (${rtDur}s > max ${rv.maxDuration}s)`);
+    }
+    if (returnMs > shiftEndMs) {
+      const overSec = Math.round((returnMs - shiftEndMs) / 1000);
+      shiftBoundViolations.push(`${rv.vehicle.reference} (returns ${overSec}s after shift end ${rv.workWindow.end_hhmm})`);
+    }
+    if (
+      db.company.active_dimensions.includes('weight') &&
+      rv.vehicle.max_weight_kg !== null &&
+      cumW > rv.vehicle.max_weight_kg
+    ) {
+      capacityViolations.push(`${rv.vehicle.reference} (${cumW.toFixed(2)} kg > ${rv.vehicle.max_weight_kg} kg)`);
+    }
+    if (
+      db.company.active_dimensions.includes('volume') &&
+      rv.vehicle.max_volume_m3 !== null &&
+      cumV > rv.vehicle.max_volume_m3
+    ) {
+      capacityViolations.push(`${rv.vehicle.reference} (${cumV.toFixed(3)} m³ > ${rv.vehicle.max_volume_m3} m³)`);
+    }
 
     totalDist += rtDist;
     totalDur += rtDur;
@@ -424,7 +817,7 @@ function buildSyntheticPlan(
       depot_reference: depot.reference,
       depot_latitude: depot.latitude,
       depot_longitude: depot.longitude,
-      depot_departure_utc: new Date(`${payload.requested_date}T06:00:00Z`).toISOString(),
+      depot_departure_utc: shiftStartResolved.utcIso,
       depot_return_utc: returnIso,
       return_travel_seconds: retSec,
       return_distance_m: retDist,
@@ -445,6 +838,27 @@ function buildSyntheticPlan(
     });
   }
 
+  const assignedIds = routes.flatMap((rt) => rt.stops.map((s) => s.order_id));
+  const uniqueAssignedIds = new Set(assignedIds);
+  const unassignedIds = new Set(unassigned.map((u) => u.order_id));
+  const mandatoryUnassigned = unassigned.filter((u) => u.assignment_mode === 'MANDATORY').map((u) => u.order_id);
+  const partitionDuplicates = assignedIds.length !== uniqueAssignedIds.size;
+  const partitionOverlap = [...uniqueAssignedIds].some((id) => unassignedIds.has(id));
+  const partitionComplete =
+    uniqueAssignedIds.size + unassignedIds.size === selectedOrders.length &&
+    !partitionDuplicates &&
+    !partitionOverlap;
+  const partitionPassed = partitionComplete && mandatoryUnassigned.length === 0;
+  const depotsPassed = depotViolations.length === 0;
+  const capacityPassed = capacityViolations.length === 0;
+  const twViolations = [
+    ...hardTwViolations,
+    ...softTwCapViolations,
+    ...maxDurationViolations,
+    ...shiftBoundViolations,
+  ];
+  const timeWindowsPassed = twViolations.length === 0;
+
   const outcome =
     routes.length === 0 && unassigned.length > 0
       ? 'INFEASIBLE'
@@ -452,7 +866,54 @@ function buildSyntheticPlan(
         ? 'PARTIAL'
         : 'FEASIBLE';
 
+  const OBJECTIVE_TOLERANCE = 1e-6;
   const objectiveValue = totalDist + totalPenalty;
+  const recomputedObjective = recomputeObjectiveFromInputs(routes);
+  const objectiveDiff = recomputedObjective - objectiveValue;
+  const objectivePassed = Math.abs(objectiveDiff) <= OBJECTIVE_TOLERANCE;
+
+  const checks = [
+    {
+      code: 'PARTITION',
+      label: 'Partition completeness (assigned ∪ unassigned = selected)',
+      passed: partitionPassed,
+      detail: partitionPassed
+        ? `${uniqueAssignedIds.size} assigned + ${unassignedIds.size} unassigned = ${selectedOrders.length} selected.`
+        : `Partition check failed (complete=${partitionComplete}, unassigned MANDATORY: ${mandatoryUnassigned.join(', ') || 'none'}).`,
+    },
+    {
+      code: 'DEPOTS',
+      label: 'Fixed source depot integrity',
+      passed: depotsPassed,
+      detail: depotsPassed
+        ? 'Every route preserves fixed source depot.'
+        : `Depot mismatch: ${depotViolations.join('; ')}.`,
+    },
+    {
+      code: 'CAPACITY',
+      label: 'Active capacity dimensions (kg & m³)',
+      passed: capacityPassed,
+      detail: capacityPassed
+        ? 'All vehicle peaks within active limits.'
+        : `Capacity exceeded: ${capacityViolations.join('; ')}.`,
+    },
+    {
+      code: 'TIME_WINDOWS',
+      label: 'HARD/SOFT windows, max duration & shift bounds',
+      passed: timeWindowsPassed,
+      detail: timeWindowsPassed
+        ? `All HARD windows, SOFT caps, max route durations, and shift bounds satisfied. Total SOFT lateness: ${totalLate} s.`
+        : `Constraint violations: ${twViolations.join('; ')}.`,
+    },
+    {
+      code: 'OBJECTIVE',
+      label: 'Independent objective recomputation',
+      passed: objectivePassed,
+      detail: `Solver ${objectiveValue} vs recomputed ${recomputedObjective} (delta = ${objectiveDiff}).`,
+    },
+  ];
+  const failedChecks = checks.filter((c) => !c.passed);
+  const verificationPassed = failedChecks.length === 0;
   const now = nowIso();
   const kpis = {
     selected_order_count: selectedOrders.length,
@@ -496,18 +957,14 @@ function buildSyntheticPlan(
             failure_summary: null,
           }
         : {
-            state: 'PASSED',
-            checks: [
-              { code: 'PARTITION', label: 'Partition completeness (assigned ∪ unassigned = selected)', passed: true, detail: `${kpis.served_count} assigned + ${kpis.unassigned_count} unassigned = ${kpis.selected_order_count} selected.` },
-              { code: 'DEPOTS', label: 'Fixed source depot integrity', passed: true, detail: 'Every route preserves fixed source depot.' },
-              { code: 'CAPACITY', label: 'Active capacity dimensions (kg & m³)', passed: true, detail: 'All vehicle peaks within active limits.' },
-              { code: 'TIME_WINDOWS', label: 'HARD/SOFT windows & shift bounds', passed: true, detail: `Total SOFT lateness: ${totalLate} s.` },
-              { code: 'OBJECTIVE', label: 'Independent objective recomputation', passed: true, detail: `Solver ${objectiveValue} vs recomputed ${objectiveValue} (delta = 0).` },
-            ],
+            state: verificationPassed ? 'PASSED' : 'FAILED',
+            checks,
             objective_solver: objectiveValue,
-            objective_recomputed: objectiveValue,
-            objective_difference: 0,
-            failure_summary: null,
+            objective_recomputed: recomputedObjective,
+            objective_difference: objectiveDiff,
+            failure_summary: verificationPassed
+              ? null
+              : failedChecks.map((c) => `${c.code}: ${c.detail}`).join(' | '),
           },
     approval: {
       state: outcome === 'INFEASIBLE' ? 'NOT_REQUIRED' : 'PENDING_REVIEW',
@@ -1181,39 +1638,12 @@ export async function handleMockRequest<T>(
 
     // Validate rows deterministically against mapped fields
     batch.rows = batch.rows.map((row) => {
-      const accepted: Record<string, string | number | boolean | null> = {};
-      const findings: ImportRow['findings'] = [];
+      const mapped: Record<string, string | number | boolean | null> = {};
       for (const [target, srcHeader] of Object.entries(batch.column_map)) {
         if (!srcHeader) continue;
-        accepted[target] = row.original_cells[srcHeader] ?? '';
+        mapped[target] = row.original_cells[srcHeader] ?? '';
       }
-      if (batch.entity_type === 'orders') {
-        const wtRaw = String(accepted.weight_kg ?? '').trim();
-        if (!wtRaw || Number.isNaN(Number(wtRaw))) {
-          findings.push({
-            column: batch.column_map.weight_kg ?? 'weight_kg',
-            field: 'weight_kg',
-            original_value: wtRaw,
-            code: wtRaw ? 'UNKNOWN_UNIT' : 'REQUIRED_FIELD',
-            message: 'Weight in canonical kg must be numeric.',
-          });
-        } else {
-          accepted.weight_kg = Number(wtRaw);
-        }
-        const wtType = String(accepted.window_type ?? '').toUpperCase().trim();
-        if (wtType !== 'HARD' && wtType !== 'SOFT') {
-          findings.push({
-            column: batch.column_map.window_type ?? 'window_type',
-            field: 'window_type',
-            original_value: String(accepted.window_type ?? ''),
-            code: 'MISSING_WINDOW_TYPE',
-            message: 'Explicit window_type (HARD or SOFT) is required.',
-          });
-        } else {
-          accepted.window_type = wtType;
-        }
-      }
-      const refVal = String(accepted.external_reference ?? '').trim();
+      const refVal = String(mapped.external_reference ?? '').trim();
       const dupMatch =
         batch.entity_type === 'orders' && refVal
           ? db.orders.find(
@@ -1222,30 +1652,38 @@ export async function handleMockRequest<T>(
                 o.external_reference?.toLowerCase() === refVal.toLowerCase()
             )
           : null;
-      if (dupMatch) {
-        findings.push({
-          column: batch.column_map.external_reference ?? 'external_reference',
-          field: 'external_reference',
-          original_value: refVal,
-          code: 'POSSIBLE_DUPLICATE',
-          message: `Matches open order ${dupMatch.id} (${dupMatch.requested_date}, ${dupMatch.status}). No auto-merge.`,
-        });
+      const duplicateCandidate: ImportRow['duplicate_candidate'] = dupMatch
+        ? {
+            existing_order_id: dupMatch.id,
+            existing_external_reference: dupMatch.external_reference,
+            existing_status: dupMatch.status,
+            existing_requested_date: dupMatch.requested_date,
+            match_basis: 'EXTERNAL_REFERENCE',
+            resolution: 'UNRESOLVED',
+          }
+        : null;
+
+      if (batch.entity_type === 'orders') {
+        const { accepted, findings } = validateOrderImportRow(
+          mapped,
+          batch.column_map,
+          duplicateCandidate
+        );
+        return {
+          ...row,
+          accepted_values: accepted,
+          findings,
+          duplicate_candidate: duplicateCandidate,
+          state: findings.length > 0 ? 'NEEDS_REVIEW' : 'READY',
+        };
       }
+
       return {
         ...row,
-        accepted_values: accepted,
-        findings,
-        duplicate_candidate: dupMatch
-          ? {
-              existing_order_id: dupMatch.id,
-              existing_external_reference: dupMatch.external_reference,
-              existing_status: dupMatch.status,
-              existing_requested_date: dupMatch.requested_date,
-              match_basis: 'EXTERNAL_REFERENCE',
-              resolution: 'UNRESOLVED',
-            }
-          : null,
-        state: findings.length > 0 ? 'NEEDS_REVIEW' : 'READY',
+        accepted_values: mapped,
+        findings: [],
+        duplicate_candidate: null,
+        state: 'READY',
       };
     });
     batch.counts = recomputeCounts(batch.rows);
@@ -1269,22 +1707,38 @@ export async function handleMockRequest<T>(
     row.review_reason = p.reason.trim();
     if (p.action === 'EXCLUDE') {
       row.excluded = true;
-    } else if (p.action === 'CONFIRM_DISTINCT') {
-      row.excluded = false;
-      if (row.duplicate_candidate) {
-        row.duplicate_candidate = { ...row.duplicate_candidate, resolution: 'CONFIRMED_DISTINCT' };
-      }
-      row.findings = row.findings.filter((f) => f.code !== 'POSSIBLE_DUPLICATE');
-      if (row.findings.length === 0) row.state = 'READY';
     } else {
       row.excluded = false;
-      row.findings = row.findings.filter((f) => {
-        if (!f.field) return false;
-        const val = row.accepted_values[f.field];
-        return val === null || val === undefined || String(val).trim() === '';
-      });
-      if (row.findings.length === 0 && (!row.duplicate_candidate || row.duplicate_candidate.resolution !== 'UNRESOLVED')) {
-        row.state = 'READY';
+      if (p.action === 'CONFIRM_DISTINCT' && row.duplicate_candidate) {
+        row.duplicate_candidate = { ...row.duplicate_candidate, resolution: 'CONFIRMED_DISTINCT' };
+      }
+      if (batch.entity_type === 'orders') {
+        const { accepted, findings } = validateOrderImportRow(
+          row.accepted_values,
+          batch.column_map,
+          row.duplicate_candidate
+        );
+        row.accepted_values = accepted;
+        row.findings = findings;
+        row.state =
+          findings.length === 0 &&
+          (!row.duplicate_candidate || row.duplicate_candidate.resolution !== 'UNRESOLVED')
+            ? 'READY'
+            : 'NEEDS_REVIEW';
+      } else {
+        row.findings = row.findings.filter((f) => {
+          if (f.code === 'POSSIBLE_DUPLICATE') {
+            return Boolean(row.duplicate_candidate && row.duplicate_candidate.resolution === 'UNRESOLVED');
+          }
+          if (!f.field) return false;
+          const val = row.accepted_values[f.field];
+          return val === null || val === undefined || String(val).trim() === '';
+        });
+        row.state =
+          row.findings.length === 0 &&
+          (!row.duplicate_candidate || row.duplicate_candidate.resolution !== 'UNRESOLVED')
+            ? 'READY'
+            : 'NEEDS_REVIEW';
       }
     }
     batch.counts = recomputeCounts(batch.rows);
@@ -1295,84 +1749,99 @@ export async function handleMockRequest<T>(
     const batch = db.imports.find((x) => x.id === impCommitMatch[1]);
     if (!batch) throw createMockError(404, 'NOT_FOUND', 'Import batch not found.');
     const now = nowIso();
+    let downgradedDuringCommit = 0;
     // Materialize READY, non-excluded rows into operational collections in mock mode
     batch.rows
       .filter((r) => !r.excluded && r.state === 'READY')
       .forEach((r) => {
-        const vals = r.accepted_values;
         if (batch.entity_type === 'orders') {
-          const ref = String(vals.external_reference ?? '').trim() || null;
-          const cust = db.customers[0];
-          const loc = db.locations[0];
-          const dep =
-            db.depots.find((d) => d.reference === String(vals.depot_reference ?? '').trim()) ??
-            db.depots[0];
-          if (cust && loc && dep) {
-            const newId = `ORD-${1009 + db.orders.length}`;
-            const wtType =
-              String(vals.window_type ?? 'HARD').toUpperCase() === 'SOFT' ? 'SOFT' : 'HARD';
-            const reqDate = String(vals.requested_date || new Date().toISOString().slice(0, 10));
-            const wStart = String(vals.window_earliest_local || `${reqDate}T08:00`);
-            const wEnd = String(vals.window_latest_local || `${reqDate}T12:00`);
-            const startResolved = resolveLocalToUtcIso(wStart, db.company.timezone);
-            const endResolved = resolveLocalToUtcIso(wEnd, db.company.timezone);
-            const worstDst = startResolved.dstStatus !== 'CLEAR' ? startResolved.dstStatus : endResolved.dstStatus;
-            const resolvedOffset =
-              startResolved.dstStatus !== 'CLEAR' ? startResolved.offset : endResolved.offset;
-            db.orders.unshift({
-              id: newId,
-              external_reference: ref,
-              customer_id: cust.id,
-              customer_name: cust.display_name,
-              delivery_location_id: loc.id,
-              delivery_location_label: String(vals.location_label ?? loc.label),
-              source_depot_id: dep.id,
-              source_depot_reference: dep.reference,
-              requested_date: reqDate,
-              weight_kg: vals.weight_kg !== '' && vals.weight_kg !== null ? Number(vals.weight_kg) : null,
-              volume_m3: vals.volume_m3 !== '' && vals.volume_m3 !== null ? Number(vals.volume_m3) : null,
-              window_earliest_local: wStart,
-              window_latest_local: wEnd,
-              window_earliest_utc: startResolved.utcIso,
-              window_latest_utc: endResolved.utcIso,
-              dst_status: worstDst,
-              utc_offset: resolvedOffset,
-              window_type: wtType,
-              max_allowed_lateness_seconds: wtType === 'SOFT' ? 1800 : null,
-              uncapped_lateness: false,
-              lateness_penalty_rate: wtType === 'SOFT' ? 4 : null,
-              service_duration_override_seconds: null,
-              compatibility_tags: ['standard'],
-              assignment_mode:
-                String(vals.assignment_mode ?? 'OPTIONAL').toUpperCase() === 'MANDATORY'
-                  ? 'MANDATORY'
-                  : 'OPTIONAL',
-              status: 'OPEN',
-              review_state: 'READY',
-              source: `${r.file_name} / ${r.sheet} / row ${r.row_number}`,
-              duplicate_candidates: [],
-              created_at: now,
-              updated_at: now,
-            });
-            db.orderRevisions[newId] = [
-              {
-                id: shortId('rev'),
-                order_id: newId,
-                field: 'import_commit',
-                original_value: null,
-                accepted_value: `${ref ?? newId} (${vals.weight_kg ?? '—'} kg)`,
-                unit: 'canonical',
-                source: `${r.file_name} / ${r.sheet} / row ${r.row_number}`,
-                actor: actor.full_name,
-                reason: r.review_reason || 'Committed ready row from import batch',
-                created_at: now,
-              },
-            ];
+          const { accepted, findings } = validateOrderImportRow(
+            r.accepted_values,
+            batch.column_map,
+            r.duplicate_candidate
+          );
+          r.accepted_values = accepted;
+          const { customer: cust, location: loc, depot: dep } = resolveOrderImportEntities(accepted);
+          if (findings.length > 0 || !cust || !loc || !dep) {
+            r.findings = findings;
+            r.state = 'NEEDS_REVIEW';
+            downgradedDuringCommit += 1;
+            return;
           }
+          const vals = accepted;
+          const ref = String(vals.external_reference ?? '').trim() || null;
+          const newId = `ORD-${1009 + db.orders.length}`;
+          const wtType = String(vals.window_type).toUpperCase() === 'SOFT' ? 'SOFT' : 'HARD';
+          const reqDate = String(vals.requested_date || new Date().toISOString().slice(0, 10));
+          const wStart = String(vals.window_earliest_local || `${reqDate}T08:00`);
+          const wEnd = String(vals.window_latest_local || `${reqDate}T12:00`);
+          const startResolved = resolveLocalToUtcIso(wStart, db.company.timezone);
+          const endResolved = resolveLocalToUtcIso(wEnd, db.company.timezone);
+          const worstDst = startResolved.dstStatus !== 'CLEAR' ? startResolved.dstStatus : endResolved.dstStatus;
+          const resolvedOffset =
+            startResolved.dstStatus !== 'CLEAR' ? startResolved.offset : endResolved.offset;
+          db.orders.unshift({
+            id: newId,
+            external_reference: ref,
+            customer_id: cust.id,
+            customer_name: cust.display_name,
+            delivery_location_id: loc.id,
+            delivery_location_label: loc.label,
+            source_depot_id: dep.id,
+            source_depot_reference: dep.reference,
+            requested_date: reqDate,
+            weight_kg: parseFiniteNonNegativeNumber(vals.weight_kg),
+            volume_m3: parseFiniteNonNegativeNumber(vals.volume_m3),
+            window_earliest_local: wStart,
+            window_latest_local: wEnd,
+            window_earliest_utc: startResolved.utcIso,
+            window_latest_utc: endResolved.utcIso,
+            dst_status: worstDst,
+            utc_offset: resolvedOffset,
+            window_type: wtType,
+            max_allowed_lateness_seconds:
+              wtType === 'SOFT' && parseBooleanFlag(vals.uncapped_lateness) !== true
+                ? parseFiniteNonNegativeNumber(vals.max_allowed_lateness_seconds)
+                : null,
+            uncapped_lateness: wtType === 'SOFT' ? parseBooleanFlag(vals.uncapped_lateness) === true : false,
+            lateness_penalty_rate:
+              wtType === 'SOFT' ? parseFiniteNonNegativeNumber(vals.lateness_penalty_rate) : null,
+            service_duration_override_seconds: null,
+            compatibility_tags: ['standard'],
+            assignment_mode:
+              String(vals.assignment_mode ?? 'OPTIONAL').toUpperCase() === 'MANDATORY'
+                ? 'MANDATORY'
+                : 'OPTIONAL',
+            status: 'OPEN',
+            review_state: loc.review_state === 'NEEDS_REVIEW' ? 'NEEDS_REVIEW' : 'READY',
+            source: `${r.file_name} / ${r.sheet} / row ${r.row_number}`,
+            duplicate_candidates: [],
+            created_at: now,
+            updated_at: now,
+          });
+          db.orderRevisions[newId] = [
+            {
+              id: shortId('rev'),
+              order_id: newId,
+              field: 'import_commit',
+              original_value: null,
+              accepted_value: `${ref ?? newId} (${vals.weight_kg ?? '—'} kg)`,
+              unit: 'canonical',
+              source: `${r.file_name} / ${r.sheet} / row ${r.row_number}`,
+              actor: actor.full_name,
+              reason: r.review_reason || 'Committed ready row from import batch',
+              created_at: now,
+            },
+          ];
         }
       });
-    batch.status = 'COMMITTED';
-    batch.committed_at = now;
+    batch.counts = recomputeCounts(batch.rows);
+    if (downgradedDuringCommit === 0) {
+      batch.status = 'COMMITTED';
+      batch.committed_at = now;
+    } else {
+      batch.status = 'REVIEWING';
+    }
     return clone(batch) as T;
   }
 

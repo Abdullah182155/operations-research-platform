@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Papa from 'papaparse';
 import readXlsxFile, { readSheetNames } from 'read-excel-file';
@@ -24,6 +24,9 @@ const TARGET_FIELDS: Record<ImportEntityType, string[]> = {
     'window_earliest_local',
     'window_latest_local',
     'window_type',
+    'max_allowed_lateness_seconds',
+    'uncapped_lateness',
+    'lateness_penalty_rate',
     'assignment_mode',
   ],
   vehicles: ['reference', 'name', 'depot_reference', 'max_weight_kg', 'max_volume_m3', 'shift_start', 'shift_end'],
@@ -54,6 +57,7 @@ export function ImportsPage() {
   const [parsedRows, setParsedRows] = useState<Record<string, string>[]>([]);
   const [localMap, setLocalMap] = useState<Record<string, string>>({});
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const parseRequestIdRef = useRef(0);
 
   const batchesQ = useQuery({ queryKey: ['imports'], queryFn: importsApi.list });
   const templatesQ = useQuery({ queryKey: ['import-templates'], queryFn: companyApi.listImportMappings });
@@ -131,8 +135,21 @@ export function ImportsPage() {
     },
   });
 
-  const parseXlsxSheet = async (file: File, sheet: string) => {
+  const resetUploadState = () => {
+    parseRequestIdRef.current += 1;
+    setUploadedFile(null);
+    setFileName('');
+    setSheetNames([]);
+    setSelectedSheet('');
+    setParsedHeaders([]);
+    setParsedRows([]);
+    setLocalMap({});
+    setAiDraftBanner(false);
+  };
+
+  const parseXlsxSheet = async (file: File, sheet: string, requestId: number) => {
     const rows = await readXlsxFile(file, { sheet });
+    if (parseRequestIdRef.current !== requestId) return;
     const headers = (rows[0] ?? []).map((cell) => String(cell ?? '').trim());
     const objects = rows.slice(1).map((r) => {
       const obj: Record<string, string> = {};
@@ -150,41 +167,64 @@ export function ImportsPage() {
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
     setUploadError(null);
-    setFileName(file.name);
-    setUploadedFile(file);
+    resetUploadState();
+    if (!file) return;
+    const requestId = parseRequestIdRef.current;
     const lower = file.name.toLowerCase();
     try {
       if (lower.endsWith('.csv')) {
         const text = await file.text();
+        if (parseRequestIdRef.current !== requestId) return;
         const res = Papa.parse<Record<string, string>>(text, { header: true, skipEmptyLines: true });
+        if (res.errors.length > 0) {
+          const firstErr = res.errors[0];
+          const detail = firstErr ? ` (${firstErr.code}: ${firstErr.message})` : '';
+          resetUploadState();
+          setUploadError(`${t('imports.errors.parseFailed')}${detail}`);
+          return;
+        }
+        setUploadedFile(file);
+        setFileName(file.name);
         setSheetNames(['CSV']);
         setSelectedSheet('CSV');
         setParsedHeaders(res.meta.fields ?? []);
         setParsedRows(res.data);
-        setLocalMap({});
       } else if (lower.endsWith('.xlsx')) {
         const sheets = await readSheetNames(file);
+        if (parseRequestIdRef.current !== requestId) return;
         const first = sheets[0] ?? 'Sheet1';
+        setUploadedFile(file);
+        setFileName(file.name);
         setSheetNames(sheets);
-        await parseXlsxSheet(file, first);
+        await parseXlsxSheet(file, first, requestId);
       } else {
-        setUploadedFile(null);
-        setSheetNames([]);
         setUploadError(t('imports.errors.unsupportedFormat'));
       }
     } catch {
+      if (parseRequestIdRef.current !== requestId) return;
+      resetUploadState();
       setUploadError(t('imports.errors.parseFailed'));
     }
   };
 
   const handleSheetChange = async (nextSheet: string) => {
     if (!uploadedFile) return;
+    const requestId = parseRequestIdRef.current + 1;
+    parseRequestIdRef.current = requestId;
     setUploadError(null);
+    setSelectedSheet(nextSheet);
+    setParsedHeaders([]);
+    setParsedRows([]);
+    setLocalMap({});
+    setAiDraftBanner(false);
     try {
-      await parseXlsxSheet(uploadedFile, nextSheet);
+      await parseXlsxSheet(uploadedFile, nextSheet, requestId);
     } catch {
+      if (parseRequestIdRef.current !== requestId) return;
+      setParsedHeaders([]);
+      setParsedRows([]);
+      setLocalMap({});
       setUploadError(t('imports.errors.parseFailed'));
     }
   };
@@ -212,6 +252,13 @@ export function ImportsPage() {
     for (const [k, v] of Object.entries(row.accepted_values)) {
       vals[k] = v === null || v === undefined ? '' : String(v);
     }
+    if (activeBatch?.entity_type === 'orders') {
+      for (const field of TARGET_FIELDS.orders) {
+        if (!(field in vals)) {
+          vals[field] = '';
+        }
+      }
+    }
     setDraftValues(vals);
     setReviewReason('');
     setReviewRow(row);
@@ -230,9 +277,7 @@ export function ImportsPage() {
             className="btn btn-primary"
             onClick={() => {
               setStep('upload');
-              setParsedHeaders([]);
-              setParsedRows([]);
-              setFileName('');
+              resetUploadState();
               setUploadError(null);
             }}
           >
@@ -338,7 +383,13 @@ export function ImportsPage() {
               </div>
               <div className="field form-span-full">
                 <label className="field-label">{t('imports.uploadLabel')}</label>
-                <input type="file" accept=".csv,.xlsx" className="input" onChange={handleFileChange} />
+                <input
+                  type="file"
+                  accept=".csv,.xlsx"
+                  className="input"
+                  data-testid="import-file-input"
+                  onChange={handleFileChange}
+                />
                 <span className="field-hint">{t('imports.uploadHint')}</span>
               </div>
               {sheetNames.length > 1 && (
@@ -363,8 +414,8 @@ export function ImportsPage() {
               )}
             </div>
 
-            {fileName && (
-              <div className="banner banner-ok">
+            {!uploadError && uploadedFile && fileName && parsedRows.length > 0 && (
+              <div className="banner banner-ok" data-testid="import-parsed-banner">
                 <CheckCircle2 size={16} />
                 <div className="banner-content">
                   {t('imports.parsedBanner', {
@@ -381,8 +432,15 @@ export function ImportsPage() {
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={!fileName || parsedRows.length === 0 || createBatchMut.isPending}
+                disabled={
+                  !uploadedFile ||
+                  !fileName ||
+                  Boolean(uploadError) ||
+                  parsedRows.length === 0 ||
+                  createBatchMut.isPending
+                }
                 onClick={() => createBatchMut.mutate()}
+                data-testid="import-next-btn"
               >
                 {t('app.next')}
               </button>
@@ -723,6 +781,14 @@ export function ImportsPage() {
                     </label>
                     <input
                       className="input mono"
+                      data-testid={`import-review-field-${field}`}
+                      placeholder={
+                        field === 'uncapped_lateness'
+                          ? 'true / false'
+                          : field === 'window_type'
+                            ? 'HARD / SOFT'
+                            : undefined
+                      }
                       value={val}
                       onChange={(e) => setDraftValues({ ...draftValues, [field]: e.target.value })}
                     />
