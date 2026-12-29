@@ -1,0 +1,11 @@
+# Conda environment definition for the ORP Stage 1 Frontend
+# Scoped inside frontend/ to preserve parallel Task A/B ownership boundaries.
+# Usage:
+#   conda env create -f frontend/environment.yml
+#   conda activate orp-frontend
+#   cd frontend && npm install
+name: orp-frontend
+channels:
+  - conda-forge
+dependencies:
+  - nodejs=22
