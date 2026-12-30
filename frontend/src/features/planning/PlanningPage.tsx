@@ -36,14 +36,35 @@ import {
   formatVolumeM3,
   formatWeightKg,
   getRouteColor,
+  isValidHHmm,
   truncateHash,
 } from '../../utils/format';
 import { createIdempotencyTracker } from '../../utils/idempotency';
-import type { CostBasis, JobStatus, UnassignedResolutionAction } from '../../api/types';
+import type { CostBasis, CreateScenarioPayload, JobStatus, Order, UnassignedResolutionAction } from '../../api/types';
 
 const PIPELINE_STAGES: JobStatus[] = ['QUEUED', 'VALIDATING', 'MATRIX', 'SOLVING', 'VERIFYING', 'EXPLAINING'];
 const TERMINAL_JOB_STATES: Set<JobStatus> = new Set(['COMPLETED', 'FAILED', 'CANCELLED']);
 const MAX_POLL_ATTEMPTS = 30;
+
+type ScenarioVehicleDraft = {
+  available: 'inherit' | 'true' | 'false';
+  useWindow: boolean;
+  start_hhmm: string;
+  end_hhmm: string;
+  maxDuration: string;
+};
+
+const OBJECTIVE_POLICY_IDS: Record<CostBasis, string> = {
+  distance_proxy: 'pol-distance-proxy',
+  time_proxy: 'pol-time-proxy',
+  weighted_proxy: 'pol-weighted-proxy',
+  configured_rates: 'pol-configured-rates',
+};
+
+function eligiblePlanningOrder(order: Order): boolean {
+  return order.review_state === 'READY' && order.status !== 'COMPLETED' && order.status !== 'CANCELLED' &&
+    !order.duplicate_candidates.some((c) => c.resolution === 'EXCLUDED_BY_USER' || c.resolution === 'UNRESOLVED');
+}
 
 export function PlanningPage() {
   const { company } = useAuth();
@@ -92,7 +113,11 @@ export function PlanningPage() {
   const [whatIfForm, setWhatIfForm] = useState({
     scenario_label: '',
     excluded_order_ids: [] as string[],
+    added_order_ids: [] as string[],
     vehicle_ids: [] as string[],
+    objective_policy_override: '',
+    vehicle_overrides: {} as Record<string, ScenarioVehicleDraft>,
+    service_overrides: {} as Record<string, string>,
     solver_time_seconds: 30,
   });
 
@@ -204,6 +229,24 @@ export function PlanningPage() {
   });
 
   const version = versionQ.data;
+  const scenarioOrders = version ? Array.from(new Map([
+    ...version.routes.flatMap((route) => route.stops.map((stop) => [stop.order_id, stop.assignment_mode] as const)),
+    ...version.unassigned_orders.filter((order) => order.resolution?.action !== 'exclude')
+      .map((order) => [order.order_id, order.assignment_mode] as const),
+  ]).entries()) : [];
+  const scenarioBaseIds = new Set(scenarioOrders.map(([id]) => id));
+  const scenarioSelectedIds = new Set([
+    ...scenarioOrders.filter(([id]) => !whatIfForm.excluded_order_ids.includes(id)).map(([id]) => id),
+    ...whatIfForm.added_order_ids,
+  ]);
+  const validScenarioOverrides = whatIfForm.vehicle_ids.every((id) => {
+    const draft = whatIfForm.vehicle_overrides[id];
+    if (!draft || draft.available === 'false') return true;
+    return (!draft.useWindow || (isValidHHmm(draft.start_hhmm) && isValidHHmm(draft.end_hhmm) &&
+      draft.start_hhmm < draft.end_hhmm)) &&
+      (!draft.maxDuration.trim() || (Number.isFinite(Number(draft.maxDuration)) && Number(draft.maxDuration) > 0));
+  }) && Object.entries(whatIfForm.service_overrides).every(([id, value]) =>
+    !scenarioSelectedIds.has(id) || !value.trim() || (Number.isFinite(Number(value)) && Number(value) >= 0));
   const unresolvedCount = version ? version.unassigned_orders.filter((u) => !u.resolution).length : 0;
   const isVerifierPassed = version?.verification.state === 'PASSED';
   const isSuperseded = version?.approval.state === 'SUPERSEDED';
@@ -214,7 +257,7 @@ export function PlanningPage() {
     version.solver.outcome !== 'TIMEOUT_NO_CANDIDATE';
 
   const canApprove = Boolean(
-    version && isVerifierPassed && isReviewableOutcome && !isSuperseded && unresolvedCount === 0
+    activeRun?.job.status === 'COMPLETED' && version && isVerifierPassed && isReviewableOutcome && !isSuperseded && unresolvedCount === 0
   );
   const canExport = Boolean(version && version.approval.state === 'APPROVED');
 
@@ -227,6 +270,9 @@ export function PlanningPage() {
             .filter((x): x is string => Boolean(x))
         )
       );
+      for (const vehicle of (vehiclesQ.data ?? []).filter((v) => runForm.vehicle_ids.includes(v.id))) {
+        if (!depots.includes(vehicle.depot_id)) depots.push(vehicle.depot_id);
+      }
       const payload = {
         label: runForm.label,
         requested_date: runForm.requested_date,
@@ -260,12 +306,32 @@ export function PlanningPage() {
   const whatIfMut = useMutation({
     mutationFn: () => {
       if (!activeRun || !version) throw new Error('No active version');
-      const payload = {
-        scenario_label: whatIfForm.scenario_label,
+      const vehicleOverrides: NonNullable<CreateScenarioPayload['vehicle_daily_overrides']> = {};
+      for (const id of whatIfForm.vehicle_ids) {
+        const draft = whatIfForm.vehicle_overrides[id];
+        if (!draft) continue;
+        const patch: NonNullable<CreateScenarioPayload['vehicle_daily_overrides']>[string] = {};
+        if (draft.available !== 'inherit') patch.available = draft.available === 'true';
+        if (draft.available !== 'false') {
+          if (draft.useWindow) patch.work_window_override = { start_hhmm: draft.start_hhmm, end_hhmm: draft.end_hhmm };
+          if (draft.maxDuration.trim()) patch.max_route_duration_override_seconds = Number(draft.maxDuration);
+        }
+        if (Object.keys(patch).length) vehicleOverrides[id] = patch;
+      }
+      const serviceOverrides: Record<string, number> = {};
+      for (const [id, value] of Object.entries(whatIfForm.service_overrides)) {
+        if (scenarioSelectedIds.has(id) && value.trim()) serviceOverrides[id] = Number(value);
+      }
+      const payload: CreateScenarioPayload = {
+        scenario_label: whatIfForm.scenario_label.trim(),
         parent_plan_version_id: version.id,
-        excluded_order_ids: whatIfForm.excluded_order_ids,
-        vehicle_ids: whatIfForm.vehicle_ids,
         solver_time_seconds: Number(whatIfForm.solver_time_seconds),
+        vehicle_ids: whatIfForm.vehicle_ids,
+        ...(whatIfForm.excluded_order_ids.length ? { excluded_order_ids: whatIfForm.excluded_order_ids } : {}),
+        ...(whatIfForm.added_order_ids.length ? { added_order_ids: whatIfForm.added_order_ids } : {}),
+        ...(whatIfForm.objective_policy_override ? { objective_policy_override: whatIfForm.objective_policy_override } : {}),
+        ...(Object.keys(vehicleOverrides).length ? { vehicle_daily_overrides: vehicleOverrides } : {}),
+        ...(Object.keys(serviceOverrides).length ? { service_duration_overrides: serviceOverrides } : {}),
       };
       const key = whatIfIdemRef.current.getKey('scn', payload);
       return planningApi.createScenario(activeRun.id, version.version_number, payload, key);
@@ -302,6 +368,23 @@ export function PlanningPage() {
       setEditExcludedOrderIds([]);
       setEditRouteOrderNote('');
       pushToast(t('planning.toasts.versionEdited', { version: `v${newVer.version_number}` }), 'success');
+    },
+  });
+
+  const verifyVersionMut = useMutation({
+    mutationFn: () => {
+      if (!activeRun || !version) throw new Error('No active version');
+      return planningApi.verifyVersion(activeRun.id, version.version_number);
+    },
+    onSuccess: async (verified) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['plan-version', activeRun?.id, effectiveVersionNum] }),
+        qc.invalidateQueries({ queryKey: ['planning-run', activeRun?.id] }),
+        qc.invalidateQueries({ queryKey: ['planning-runs'] }),
+        qc.invalidateQueries({ queryKey: ['run-events', activeRun?.id] }),
+      ]);
+      pushToast(t('planning.verificationResult', { state: verified.verification.state }),
+        verified.verification.state === 'PASSED' ? 'success' : 'error');
     },
   });
 
@@ -366,9 +449,7 @@ export function PlanningPage() {
   };
 
   const openCreateRun = () => {
-    const readyList = (ordersQ.data ?? []).filter(
-      (o) => o.review_state === 'READY' && o.status !== 'COMPLETED'
-    );
+    const readyList = (ordersQ.data ?? []).filter(eligiblePlanningOrder);
     const defaultDate = readyList[0]?.requested_date ?? todayIso;
     const readyOrders = readyList.map((o) => o.id);
     const activeVehs = (vehiclesQ.data ?? []).filter((v) => v.active).map((v) => v.id);
@@ -388,7 +469,12 @@ export function PlanningPage() {
     if (!activeRun || !version) return;
     setWhatIfForm({
       scenario_label: `What-if from ${activeRun.id} v${version.version_number}`,
-      excluded_order_ids: version.unassigned_orders.map((u) => u.order_id),
+      excluded_order_ids: version.unassigned_orders
+        .filter((u) => u.resolution?.action !== 'exclude' && u.assignment_mode !== 'MANDATORY').map((u) => u.order_id),
+      added_order_ids: [],
+      objective_policy_override: '',
+      vehicle_overrides: {},
+      service_overrides: {},
       vehicle_ids: [...activeRun.selected_vehicle_ids],
       solver_time_seconds: Math.max(activeRun.solver_time_seconds, 30),
     });
@@ -648,7 +734,13 @@ export function PlanningPage() {
           {version.verification.state === 'PENDING' && (
             <div className="banner banner-info" role="status" data-testid="verification-pending-banner">
               <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
-              <div className="banner-content">{t('planning.pendingReverificationNotice')}</div>
+              <div className="banner-content">{t('planning.pendingReverificationNotice')}
+                <ErrorBanner error={verifyVersionMut.error} />
+              </div>
+              <button type="button" className="btn" disabled={verifyVersionMut.isPending || activeRun?.job.status !== 'COMPLETED'}
+                onClick={() => verifyVersionMut.mutate()} data-testid="run-verification">
+                {t('planning.runVerification')}
+              </button>
             </div>
           )}
 
@@ -944,6 +1036,7 @@ export function PlanningPage() {
                                   <label className="field-label">{t('app.note')}</label>
                                   <input
                                     className="input"
+                                    data-testid={'unassigned-note-' + u.order_id}
                                     placeholder={t('planning.resolutionNotePlaceholder')}
                                     value={draft.note}
                                     onChange={(e) =>
@@ -962,24 +1055,21 @@ export function PlanningPage() {
                     })}
 
                     {unresolvedCount > 0 && (
-                      <div className="row" style={{ justifyContent: 'flex-end' }}>
+                      <div className="stack-sm">
+                        <ErrorBanner error={resolveUnassignedMut.error} />
+                        <div className="row" style={{ justifyContent: 'flex-end' }}>
                         <button
                           type="button"
                           className="btn btn-primary"
-                          disabled={resolveUnassignedMut.isPending}
+                          disabled={resolveUnassignedMut.isPending ||
+                            version.unassigned_orders.filter((u) => !u.resolution)
+                              .some((u) => !resolutionDraft[u.order_id]?.note.trim())}
                           onClick={() => {
                             const items = version.unassigned_orders
                               .filter((u) => !u.resolution)
                               .map((u) => {
-                                const entry = resolutionDraft[u.order_id] ?? {
-                                  action: 'defer' as UnassignedResolutionAction,
-                                  note: 'Deferred after dispatcher review',
-                                };
-                                return {
-                                  order_id: u.order_id,
-                                  action: entry.action,
-                                  note: entry.note.trim() || `Resolved via ${entry.action}`,
-                                };
+                                const entry = resolutionDraft[u.order_id]!;
+                                return { order_id: u.order_id, action: entry.action, note: entry.note.trim() };
                               });
                             resolveUnassignedMut.mutate(items);
                           }}
@@ -987,6 +1077,7 @@ export function PlanningPage() {
                         >
                           {t('planning.saveResolutions')}
                         </button>
+                        </div>
                       </div>
                     )}
                   </>
@@ -1273,7 +1364,7 @@ export function PlanningPage() {
                       <button
                         type="button"
                         className="btn btn-danger"
-                        disabled={isSuperseded || approvalMut.isPending}
+                        disabled={isSuperseded || activeRun?.job.status !== 'COMPLETED' || approvalMut.isPending}
                         onClick={() => approvalMut.mutate('REJECTED')}
                       >
                         {t('planning.rejectBtn')}
@@ -1374,7 +1465,10 @@ export function PlanningPage() {
               <select
                 className="select"
                 value={runForm.cost_basis}
-                onChange={(e) => setRunForm({ ...runForm, cost_basis: e.target.value as CostBasis })}
+                onChange={(e) => {
+                  const basis = e.target.value as CostBasis;
+                  setRunForm({ ...runForm, cost_basis: basis, objective_policy_id: OBJECTIVE_POLICY_IDS[basis] });
+                }}
               >
                 <option value="distance_proxy">{t('costBasis.distance_proxy')}</option>
                 <option value="time_proxy">{t('costBasis.time_proxy')}</option>
@@ -1397,7 +1491,7 @@ export function PlanningPage() {
           <div className="field">
             <span className="field-label">{t('planning.createRunForm.ordersSelect')} ({runForm.order_ids.length})</span>
             <div style={{ maxHeight: 160, overflowY: 'auto', border: '1px solid var(--color-border)', borderRadius: 4, padding: 8 }} className="stack-sm">
-              {(ordersQ.data ?? []).map((o) => (
+              {(ordersQ.data ?? []).filter(eligiblePlanningOrder).map((o) => (
                 <label key={o.id} className="checkbox-row">
                   <input
                     type="checkbox"
@@ -1454,7 +1548,7 @@ export function PlanningPage() {
             <button
               type="button"
               className="btn btn-primary"
-              disabled={!whatIfForm.scenario_label.trim() || whatIfMut.isPending}
+              disabled={!whatIfForm.scenario_label.trim() || !whatIfForm.vehicle_ids.length || !validScenarioOverrides || !Number.isFinite(Number(whatIfForm.solver_time_seconds)) || Number(whatIfForm.solver_time_seconds) <= 0 || whatIfMut.isPending}
               onClick={() => whatIfMut.mutate()}
               data-testid="submit-whatif-btn"
             >
@@ -1485,23 +1579,106 @@ export function PlanningPage() {
           <div className="field">
             <span className="field-label">{t('planning.whatIfModal.excludeOrders')}</span>
             <div className="stack-sm" style={{ maxHeight: 140, overflowY: 'auto' }}>
-              {(activeRun?.selected_order_ids ?? []).map((oid) => (
-                <label key={oid} className="checkbox-row">
-                  <input
-                    type="checkbox"
-                    checked={whatIfForm.excluded_order_ids.includes(oid)}
-                    onChange={() =>
-                      setWhatIfForm((p) => ({
-                        ...p,
-                        excluded_order_ids: p.excluded_order_ids.includes(oid)
-                          ? p.excluded_order_ids.filter((id) => id !== oid)
-                          : [...p.excluded_order_ids, oid],
-                      }))
-                    }
-                  />
-                  <BidiText mono>{oid}</BidiText>
+              {scenarioOrders.map(([id, mode]) => (
+                <label key={id} className="checkbox-row">
+                  <input type="checkbox" disabled={mode === 'MANDATORY'}
+                    checked={whatIfForm.excluded_order_ids.includes(id)}
+                    onChange={() => setWhatIfForm((p) => ({ ...p, excluded_order_ids:
+                      p.excluded_order_ids.includes(id) ? p.excluded_order_ids.filter((x) => x !== id) : [...p.excluded_order_ids, id] }))} />
+                  <BidiText mono>{id}</BidiText>
+                  {mode === 'MANDATORY' && <span className="badge">{t('planning.whatIfModal.mandatory')}</span>}
                 </label>
               ))}
+            </div>
+          </div>
+          <div className="field">
+            <span className="field-label">{t('planning.whatIfModal.addOrders')}</span>
+            <div className="stack-sm" style={{ maxHeight: 140, overflowY: 'auto' }}>
+              {(ordersQ.data ?? []).filter((order) => eligiblePlanningOrder(order) && !scenarioBaseIds.has(order.id)).map((order) => (
+                <label key={order.id} className="checkbox-row">
+                  <input type="checkbox" checked={whatIfForm.added_order_ids.includes(order.id)}
+                    onChange={() => setWhatIfForm((p) => ({ ...p, added_order_ids:
+                      p.added_order_ids.includes(order.id) ? p.added_order_ids.filter((id) => id !== order.id) : [...p.added_order_ids, order.id] }))} />
+                  <BidiText mono>{order.id}</BidiText>
+                </label>
+              ))}
+            </div>
+          </div>
+          <div className="field">
+            <label className="field-label">{t('planning.whatIfModal.objective')}</label>
+            <select className="select" value={whatIfForm.objective_policy_override}
+              onChange={(e) => setWhatIfForm({ ...whatIfForm, objective_policy_override: e.target.value })}>
+              <option value="">{t('planning.whatIfModal.inheritPolicy')}</option>
+              {(Object.entries(OBJECTIVE_POLICY_IDS) as Array<[CostBasis, string]>).map(([basis, id]) => (
+                <option key={id} value={id}>{t('costBasis.' + basis)}</option>
+              ))}
+              {company?.objective_policy && !Object.values(OBJECTIVE_POLICY_IDS).includes(company.objective_policy.policy_id) &&
+                <option value={company.objective_policy.policy_id}>{company.objective_policy.label}</option>}
+            </select>
+          </div>
+          <div className="field">
+            <span className="field-label">{t('planning.whatIfModal.vehicles')}</span>
+            <div className="stack-sm" style={{ maxHeight: 260, overflowY: 'auto' }}>
+              {(vehiclesQ.data ?? []).filter((v) => v.active).map((vehicle) => {
+                const selected = whatIfForm.vehicle_ids.includes(vehicle.id);
+                const draft = whatIfForm.vehicle_overrides[vehicle.id];
+                const updateDraft = (patch: Partial<ScenarioVehicleDraft>) => setWhatIfForm((p) => ({
+                  ...p, vehicle_overrides: { ...p.vehicle_overrides, [vehicle.id]: { ...p.vehicle_overrides[vehicle.id]!, ...patch } },
+                }));
+                return (
+                  <div className="stack-sm" key={vehicle.id}>
+                    <label className="checkbox-row">
+                      <input type="checkbox" checked={selected} onChange={() => setWhatIfForm((p) => ({ ...p, vehicle_ids:
+                        selected ? p.vehicle_ids.filter((id) => id !== vehicle.id) : [...p.vehicle_ids, vehicle.id] }))} />
+                      <BidiText mono>{vehicle.reference}</BidiText>
+                    </label>
+                    {selected && <label className="checkbox-row">
+                      <input type="checkbox" checked={Boolean(draft)} onChange={(e) => {
+                        const enabled = e.target.checked;
+                        setWhatIfForm((p) => {
+                          const overrides = { ...p.vehicle_overrides };
+                          if (enabled) overrides[vehicle.id] = { available: 'inherit', useWindow: false,
+                            ...vehicle.work_window, maxDuration: '' };
+                          else delete overrides[vehicle.id];
+                          return { ...p, vehicle_overrides: overrides };
+                        });
+                      }} />{t('planning.whatIfModal.dailyOverrides')}
+                    </label>}
+                    {selected && draft && <div className="form-grid">
+                      <label className="field">
+                        <span className="field-label">{t('fleet.fields.available')}</span>
+                        <select className="select" value={draft.available}
+                          onChange={(e) => updateDraft({ available: e.target.value as ScenarioVehicleDraft['available'] })}>
+                          <option value="inherit">{t('planning.whatIfModal.inheritAvailability')}</option>
+                          <option value="true">{t('planning.whatIfModal.vehicleAvailable')}</option>
+                          <option value="false">{t('planning.whatIfModal.vehicleUnavailable')}</option>
+                        </select>
+                      </label>
+                      {draft.available !== 'false' && <>
+                      <label className="checkbox-row"><input type="checkbox" checked={draft.useWindow}
+                        onChange={(e) => updateDraft({ useWindow: e.target.checked })} />{t('fleet.fields.workWindow')}</label>
+                      {draft.useWindow && (['start_hhmm', 'end_hhmm'] as const).map((field) => <div className="field" key={field}>
+                        <label className="field-label">{t(field === 'start_hhmm' ? 'fleet.fields.startTime' : 'fleet.fields.endTime')}</label>
+                        <input className="input mono" dir="ltr" value={draft[field]} onChange={(e) => updateDraft({ [field]: e.target.value })} />
+                      </div>)}
+                      <div className="field"><label className="field-label">{t('fleet.fields.overrideMaxDuration')}</label>
+                        <input type="number" min="1" className="input mono" value={draft.maxDuration}
+                          onChange={(e) => updateDraft({ maxDuration: e.target.value })} /></div>
+                      </>}
+                    </div>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          <div className="field">
+            <span className="field-label">{t('planning.whatIfModal.serviceOverrides')}</span>
+            <div className="stack-sm" style={{ maxHeight: 160, overflowY: 'auto' }}>
+              {[...scenarioSelectedIds].map((id) => <label className="checkbox-row" key={id}>
+                <BidiText mono>{id}</BidiText>
+                <input type="number" min="0" className="input mono" value={whatIfForm.service_overrides[id] ?? ''}
+                  onChange={(e) => setWhatIfForm((p) => ({ ...p, service_overrides: { ...p.service_overrides, [id]: e.target.value } }))} />
+              </label>)}
             </div>
           </div>
         </div>
@@ -1558,8 +1735,7 @@ export function PlanningPage() {
               >
                 {version.routes.flatMap((rt) =>
                   rt.stops.map((stop) => {
-                    const assignmentMode =
-                      ordersQ.data?.find((o) => o.id === stop.order_id)?.assignment_mode ?? 'OPTIONAL';
+                    const assignmentMode = stop.assignment_mode;
                     const isMandatory = assignmentMode === 'MANDATORY';
                     return (
                       <label

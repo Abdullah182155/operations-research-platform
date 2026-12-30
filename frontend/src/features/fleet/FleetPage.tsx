@@ -1,3 +1,4 @@
+import { isValidHHmm } from '../../utils/format';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, Pencil, Plus } from 'lucide-react';
@@ -30,6 +31,7 @@ export function FleetPage() {
     start_hhmm: '07:00',
     end_hhmm: '20:00',
     address: '',
+    active: true,
   });
   const [vehForm, setVehForm] = useState({
     reference: '',
@@ -41,6 +43,9 @@ export function FleetPage() {
     end_hhmm: '18:00',
     max_route_duration_seconds: '28800',
     compatibility_tags: 'standard',
+    active: true,
+    fixed_cost_minor: '',
+    variable_cost_per_km_minor: '',
   });
   const todayIso = new Date().toISOString().slice(0, 10);
   const [ovForm, setOvForm] = useState({
@@ -77,7 +82,7 @@ export function FleetPage() {
         longitude: Number(depotForm.longitude),
         operating_window: { start_hhmm: depotForm.start_hhmm, end_hhmm: depotForm.end_hhmm },
         address: depotForm.address || null,
-        active: true,
+        active: depotForm.active,
       };
       return editingDepot ? fleetApi.updateDepot(editingDepot.id, payload) : fleetApi.createDepot(payload);
     },
@@ -100,7 +105,9 @@ export function FleetPage() {
         work_window: { start_hhmm: vehForm.start_hhmm, end_hhmm: vehForm.end_hhmm },
         max_route_duration_seconds: Number(vehForm.max_route_duration_seconds),
         compatibility_tags: vehForm.compatibility_tags.split(',').map((s) => s.trim()).filter(Boolean),
-        active: true,
+        active: vehForm.active,
+        fixed_cost_minor: vehForm.fixed_cost_minor.trim() ? Number(vehForm.fixed_cost_minor) : null,
+        variable_cost_per_km_minor: vehForm.variable_cost_per_km_minor.trim() ? Number(vehForm.variable_cost_per_km_minor) : null,
       };
       return editingVehicle
         ? fleetApi.updateVehicle(editingVehicle.id, payload)
@@ -124,6 +131,7 @@ export function FleetPage() {
       start_hhmm: d.operating_window.start_hhmm,
       end_hhmm: d.operating_window.end_hhmm,
       address: d.address ?? '',
+      active: d.active,
     });
     setDepotModal(true);
   };
@@ -140,6 +148,9 @@ export function FleetPage() {
       end_hhmm: v.work_window.end_hhmm,
       max_route_duration_seconds: String(v.max_route_duration_seconds),
       compatibility_tags: v.compatibility_tags.join(', '),
+      active: v.active,
+      fixed_cost_minor: v.fixed_cost_minor == null ? '' : String(v.fixed_cost_minor),
+      variable_cost_per_km_minor: v.variable_cost_per_km_minor == null ? '' : String(v.variable_cost_per_km_minor),
     });
     setVehicleModal(true);
   };
@@ -203,6 +214,7 @@ export function FleetPage() {
                 start_hhmm: '07:00',
                 end_hhmm: '20:00',
                 address: '',
+                active: true,
               });
               setDepotModal(true);
             }}
@@ -214,7 +226,12 @@ export function FleetPage() {
             className="btn btn-primary"
             onClick={() => {
               setEditingVehicle(null);
-              setVehForm((p) => ({ ...p, reference: '', name: '', depot_id: depotsQ.data?.[0]?.id ?? '' }));
+              setVehForm({
+                reference: '', name: '', depot_id: depotsQ.data?.[0]?.id ?? '',
+                max_weight_kg: '1000', max_volume_m3: '8', start_hhmm: '08:00', end_hhmm: '18:00',
+                max_route_duration_seconds: '28800', compatibility_tags: 'standard',
+                active: true, fixed_cost_minor: '', variable_cost_per_km_minor: '',
+              });
               setVehicleModal(true);
             }}
           >
@@ -534,7 +551,7 @@ export function FleetPage() {
             <button
               type="button"
               className="btn btn-primary"
-              disabled={saveDepotMut.isPending}
+              disabled={saveDepotMut.isPending || !isValidHHmm(depotForm.start_hhmm) || !isValidHHmm(depotForm.end_hhmm) || depotForm.start_hhmm >= depotForm.end_hhmm}
               onClick={() => saveDepotMut.mutate()}
             >
               {editingDepot ? t('app.save') : t('app.create')}
@@ -544,6 +561,8 @@ export function FleetPage() {
       >
         <div className="form-grid">
           <ErrorBanner error={saveDepotMut.error} />
+          <label className="checkbox-row"><input type="checkbox" checked={depotForm.active}
+            onChange={(e) => setDepotForm({ ...depotForm, active: e.target.checked })} />{t('fleet.fields.active')}</label>
           <div className="field">
             <label className="field-label">{t('fleet.fields.reference')}</label>
             <input className="input mono" dir="ltr" value={depotForm.reference} onChange={(e) => setDepotForm({ ...depotForm, reference: e.target.value })} />
@@ -594,7 +613,7 @@ export function FleetPage() {
             <button
               type="button"
               className="btn btn-primary"
-              disabled={saveVehMut.isPending}
+              disabled={saveVehMut.isPending || !isValidHHmm(vehForm.start_hhmm) || !isValidHHmm(vehForm.end_hhmm) || vehForm.start_hhmm >= vehForm.end_hhmm}
               onClick={() => saveVehMut.mutate()}
             >
               {editingVehicle ? t('app.save') : t('app.create')}
@@ -604,6 +623,22 @@ export function FleetPage() {
       >
         <div className="form-grid">
           <ErrorBanner error={saveVehMut.error} />
+          <label className="checkbox-row"><input type="checkbox" checked={vehForm.active}
+            onChange={(e) => setVehForm({ ...vehForm, active: e.target.checked })} />{t('fleet.fields.active')}</label>
+          {(['start_hhmm', 'end_hhmm'] as const).map((field) => (
+            <div className="field" key={field}>
+              <label className="field-label">{t(field === 'start_hhmm' ? 'fleet.fields.startTime' : 'fleet.fields.endTime')}</label>
+              <input className="input mono" dir="ltr" value={vehForm[field]}
+                onChange={(e) => setVehForm({ ...vehForm, [field]: e.target.value })} />
+            </div>
+          ))}
+          {(['fixed_cost_minor', 'variable_cost_per_km_minor'] as const).map((field) => (
+            <div className="field" key={field}>
+              <label className="field-label">{t(field === 'fixed_cost_minor' ? 'fleet.fields.fixedCost' : 'fleet.fields.variableCost')}</label>
+              <input type="number" min="0" step="any" className="input mono" value={vehForm[field]}
+                onChange={(e) => setVehForm({ ...vehForm, [field]: e.target.value })} />
+            </div>
+          ))}
           <div className="field">
             <label className="field-label">{t('fleet.fields.reference')}</label>
             <input className="input mono" dir="ltr" value={vehForm.reference} onChange={(e) => setVehForm({ ...vehForm, reference: e.target.value })} />

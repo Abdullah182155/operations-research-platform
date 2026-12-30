@@ -228,6 +228,41 @@ export function detectDstReviewLocal(localDateTime: string, timeZone: string): D
   return probeLocalWallTime(localDateTime, timeZone).dstStatus;
 }
 
+export function getAmbiguousOffsets(localDateTime: string, timeZone: string): string[] {
+  const probe = probeLocalWallTime(localDateTime, timeZone);
+  return probe.dstStatus === 'AMBIGUOUS'
+    ? [...new Set(probe.matches.map((candidate) => formatOffsetMinutes(candidate.offsetMinutes)))]
+    : [];
+}
+
+export function isValidHHmm(value: string): boolean {
+  return typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
+export function isValidLocalDateTime(value: string): boolean {
+  const match = value.match(/^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2})(?::([0-9]{2}))?$/);
+  if (!match) return false;
+  const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+  const hour = Number(match[4]), minute = Number(match[5]), second = Number(match[6] ?? 0);
+  const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day && date.getUTCHours() === hour &&
+    date.getUTCMinutes() === minute && date.getUTCSeconds() === second;
+}
+
+/** An overlap requires an offset that actually occurs at this wall time. */
+export function isValidAmbiguousOffset(
+  localDateTime: string,
+  timeZone: string,
+  offset: string | null | undefined
+): boolean {
+  const value = offset?.trim() ?? '';
+  if (!/^[+-](?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(value)) return false;
+  const probe = probeLocalWallTime(localDateTime, timeZone);
+  return probe.dstStatus === 'AMBIGUOUS' &&
+    probe.matches.some((candidate) => formatOffsetMinutes(candidate.offsetMinutes) === value);
+}
+
 /** Resolves a local wall-clock timestamp in an IANA timezone to UTC ISO + real UTC offset + DST status.
  * Uses explicitOffset for AMBIGUOUS/NON_EXISTENT times when supplied; uses the real IANA offset for CLEAR times.
  */
@@ -236,7 +271,11 @@ export function resolveLocalToUtcIso(
   timeZone: string,
   explicitOffset?: string | null
 ): { utcIso: string; offset: string; dstStatus: DstReviewStatus } {
+  if (typeof localDateTime !== 'string' || !isValidLocalDateTime(localDateTime)) {
+    throw new RangeError('Invalid local date and time.');
+  }
   const probe = probeLocalWallTime(localDateTime, timeZone);
+  if (probe.fallbackUtcMs === null) throw new RangeError('Invalid timezone or local date and time.');
   const trimmedOffset = explicitOffset?.trim() || '';
   const hasSeconds = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(localDateTime);
   const normalizedLocal = hasSeconds ? localDateTime : `${localDateTime}:00`;
@@ -270,7 +309,7 @@ export function resolveLocalToUtcIso(
   }
 
   const fallbackOffset = formatOffsetMinutes(probe.fallbackOffsetMinutes);
-  const fallbackMs = probe.fallbackUtcMs ?? Date.now();
+  const fallbackMs = probe.fallbackUtcMs;
   return {
     utcIso: new Date(fallbackMs).toISOString(),
     offset: fallbackOffset,

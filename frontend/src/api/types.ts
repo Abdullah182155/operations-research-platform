@@ -272,7 +272,7 @@ export interface VehicleDailyOverride {
 
 export interface CreateVehicleDailyOverridePayload {
   service_date: string;
-  available: boolean;
+  available?: boolean;
   work_window_override: { start_hhmm: string; end_hhmm: string } | null;
   max_route_duration_override_seconds: number | null;
   note?: string | null;
@@ -365,6 +365,16 @@ export interface ImportFieldFinding {
   suggestion?: string | null;
 }
 
+export interface ImportBatchDuplicateCandidate {
+  batch_id: string;
+  batch_row_number: number;
+  match_key: string;
+  match_basis: DuplicateCandidate['match_basis'];
+  resolution: DuplicateCandidate['resolution'];
+}
+
+export type ImportDuplicateCandidate = DuplicateCandidate | ImportBatchDuplicateCandidate;
+
 export interface ImportRow {
   row_number: number;
   sheet: string;
@@ -373,7 +383,11 @@ export interface ImportRow {
   accepted_values: Record<string, string | number | boolean | null>;
   state: ImportRowState;
   findings: ImportFieldFinding[];
-  duplicate_candidate: DuplicateCandidate | null;
+  duplicate_candidate: ImportDuplicateCandidate | null;
+  /** All current matches. Older responses may provide only duplicate_candidate. */
+  import_duplicate_candidates?: ImportDuplicateCandidate[];
+  /** Mock provenance for a previously materialized batch row. */
+  committed_order_id?: string;
   reviewed_by: string | null;
   reviewed_at: string | null;
   review_reason: string | null;
@@ -663,6 +677,8 @@ export interface CreateScenarioPayload {
   excluded_order_ids?: string[];
   added_order_ids?: string[];
   vehicle_ids?: string[];
+  vehicle_daily_overrides?: Record<string, Partial<Pick<VehicleDailyOverride,
+    'available' | 'work_window_override' | 'max_route_duration_override_seconds'>>>;
   service_duration_overrides?: Record<string, number>;
   objective_policy_override?: string;
   solver_time_seconds?: number;

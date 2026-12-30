@@ -1,8 +1,16 @@
 import { createMockError } from '../errors';
-import { isValidLatLon, resolveLocalToUtcIso } from '../../utils/format';
+import {
+  detectDstReviewLocal,
+  isValidAmbiguousOffset,
+  isValidLatLon,
+  isValidHHmm,
+  isValidLocalDateTime,
+  resolveLocalToUtcIso,
+} from '../../utils/format';
 import type {
   ApprovalDecisionPayload,
   Company,
+  CostBasis,
   CreateImportPayload,
   CreateMembershipPayload,
   CreateOrderPayload,
@@ -14,6 +22,8 @@ import type {
   EditPlanVersionPayload,
   ExportFormat,
   ImportBatch,
+  ImportDuplicateCandidate,
+  DuplicateCandidate,
   ImportMappingTemplate,
   ImportRow,
   Location,
@@ -96,6 +106,15 @@ function hashPayload(method: string, path: string, body: unknown): string {
   return `${method}:${path}:${stableStringify(body)}`;
 }
 
+interface PlanningInputs {
+  company: Company;
+  orders: Order[];
+  vehicles: Vehicle[];
+  depots: Depot[];
+  locations: Location[];
+  overrides: VehicleDailyOverride[];
+}
+
 class MockDatabase {
   company: Company = clone(INITIAL_COMPANY);
   memberships: Membership[] = clone(INITIAL_MEMBERSHIPS);
@@ -110,6 +129,7 @@ class MockDatabase {
   imports: ImportBatch[] = clone(INITIAL_IMPORTS);
   runs: PlanningRun[] = clone(INITIAL_PLANNING_RUNS);
   versions: Record<string, PlanVersion> = clone(INITIAL_PLAN_VERSIONS);
+  planningSnapshots: Record<string, PlanningInputs> = {};
   runEvents: Record<string, PlanningRunEvent[]> = clone(INITIAL_RUN_EVENTS);
   versionHistory: Record<string, PlanVersionHistoryEvent[]> = clone(INITIAL_VERSION_HISTORY);
   passwords: Record<string, string> = Object.fromEntries(DEMO_USERS.map((u) => [u.email, u.password]));
@@ -130,6 +150,7 @@ class MockDatabase {
     this.imports = clone(INITIAL_IMPORTS);
     this.runs = clone(INITIAL_PLANNING_RUNS);
     this.versions = clone(INITIAL_PLAN_VERSIONS);
+    this.planningSnapshots = {};
     this.runEvents = clone(INITIAL_RUN_EVENTS);
     this.versionHistory = clone(INITIAL_VERSION_HISTORY);
     this.passwords = Object.fromEntries(DEMO_USERS.map((u) => [u.email, u.password]));
@@ -139,6 +160,37 @@ class MockDatabase {
 }
 
 const db = new MockDatabase();
+
+function capturePlanningInputs(): PlanningInputs {
+  return clone({ company: db.company, orders: db.orders, vehicles: db.vehicles,
+    depots: db.depots, locations: db.locations, overrides: db.overrides });
+}
+
+function validatePlanningSelection(payload: CreatePlanningRunPayload, inputs: PlanningInputs): void {
+  const validIds = (ids: string[] | undefined) =>
+    Array.isArray(ids) && ids.length > 0 && ids.every((id) => typeof id === 'string' && id.trim() !== '') &&
+    new Set(ids).size === ids.length;
+  if (!validIds(payload.order_ids) || !validIds(payload.vehicle_ids) || !validIds(payload.depot_ids)) {
+    throw createMockError(422, 'VALIDATION_ERROR', 'Select unique, nonempty order, vehicle and depot IDs.');
+  }
+  const depots = new Set(payload.depot_ids);
+  if (payload.depot_ids.some((id) => !inputs.depots.some((d) => d.id === id && d.active))) {
+    throw createMockError(422, 'VALIDATION_ERROR', 'Every selected depot must exist and be active.');
+  }
+  if (payload.order_ids.some((id) => {
+    const order = inputs.orders.find((o) => o.id === id);
+    return !order || order.status === 'CANCELLED' || order.status === 'COMPLETED' ||
+      order.review_state !== 'READY' ||
+      !inputs.locations.some((location) => location.id === order.delivery_location_id && location.customer_id === order.customer_id) ||
+      order.duplicate_candidates.some((c) =>
+        c.resolution === 'EXCLUDED_BY_USER' || c.resolution === 'UNRESOLVED') ||
+      !depots.has(order.source_depot_id);
+  })) throw createMockError(422, 'VALIDATION_ERROR', 'Selected orders must be eligible and belong to selected depots.');
+  if (payload.vehicle_ids.some((id) => {
+    const vehicle = inputs.vehicles.find((v) => v.id === id);
+    return !vehicle || !vehicle.active || !depots.has(vehicle.depot_id);
+  })) throw createMockError(422, 'VALIDATION_ERROR', 'Selected vehicles must be active and belong to selected depots.');
+}
 
 export function resetMockDb() {
   db.reset();
@@ -186,7 +238,7 @@ function findDuplicateOrders(
   const openOrders = db.orders.filter(
     (o) =>
       o.id !== excludeId &&
-      (o.status === 'OPEN' || o.status === 'IN_PROGRESS' || o.status === 'PLANNED')
+      (o.status === 'OPEN' || o.status === 'IN_PROGRESS')
   );
   const normRef = externalRef?.trim().toLowerCase() || null;
   if (normRef) {
@@ -305,33 +357,121 @@ function parseBooleanFlag(
   return null;
 }
 
-function isValidLocalDateTime(value: string): boolean {
-  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/);
-  if (!match) return false;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const hour = Number(match[4]);
-  const minute = Number(match[5]);
-  const second = Number(match[6] ?? '0');
-  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) {
-    return false;
+function effectiveImportWindows(values: ImportRow['accepted_values'], fallbackDate: string) {
+  const requestedDate = String(values.requested_date || fallbackDate);
+  return {
+    requestedDate,
+    wStart: String(values.window_earliest_local || requestedDate + 'T08:00'),
+    wEnd: String(values.window_latest_local || requestedDate + 'T12:00'),
+  };
+}
+
+function validateImportDstWindows(
+  winStart: string,
+  winEnd: string,
+  offset: string,
+  columnMap: Record<string, string>
+): ImportRow['findings'] {
+  const findings: ImportRow['findings'] = [];
+  for (const [field, value] of [
+    ['window_earliest_local', winStart],
+    ['window_latest_local', winEnd],
+  ] as const) {
+    if (!value || !isValidLocalDateTime(value)) continue;
+    const status = detectDstReviewLocal(value, db.company.timezone);
+    if (status === 'NON_EXISTENT' ||
+        (status === 'AMBIGUOUS' && !isValidAmbiguousOffset(value, db.company.timezone, offset))) {
+      findings.push({
+        column: columnMap[field] ?? field,
+        field,
+        original_value: value,
+        code: 'DST_REVIEW_REQUIRED',
+        message: status === 'NON_EXISTENT'
+          ? 'This local time does not exist in the company timezone. Correct the wall time.'
+          : 'This local time is ambiguous. Select a valid UTC offset for each ambiguous endpoint.',
+      });
+    }
   }
-  const check = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
-  return (
-    check.getUTCFullYear() === year &&
-    check.getUTCMonth() === month - 1 &&
-    check.getUTCDate() === day &&
-    check.getUTCHours() === hour &&
-    check.getUTCMinutes() === minute &&
-    check.getUTCSeconds() === second
-  );
+  return findings;
+}
+
+function validateManualOrder(values: Partial<CreateOrderPayload>): void {
+  if (!values.window_earliest_local || !values.window_latest_local ||
+      !isValidLocalDateTime(values.window_earliest_local) || !isValidLocalDateTime(values.window_latest_local) ||
+      values.window_earliest_local > values.window_latest_local) {
+    throw createMockError(422, 'VALIDATION_ERROR', 'A valid, ordered local time window is required.');
+  }
+  const dst = validateImportDstWindows(values.window_earliest_local, values.window_latest_local,
+    String(values.utc_offset ?? ''), {});
+  if (dst.length) throw createMockError(422, 'DST_REVIEW_REQUIRED', dst[0]!.message);
+  for (const [field, value] of [
+    ['weight_kg', values.weight_kg], ['volume_m3', values.volume_m3],
+    ['service_duration_override_seconds', values.service_duration_override_seconds],
+    ['max_allowed_lateness_seconds', values.max_allowed_lateness_seconds],
+    ['lateness_penalty_rate', values.lateness_penalty_rate],
+  ] as const) {
+    const required = (field === 'weight_kg' && db.company.active_dimensions.includes('weight')) ||
+      (field === 'volume_m3' && db.company.active_dimensions.includes('volume')) ||
+      (values.window_type === 'SOFT' && (field === 'lateness_penalty_rate' ||
+        (field === 'max_allowed_lateness_seconds' && values.uncapped_lateness !== true)));
+    if ((required && value == null) || (value != null && (typeof value !== 'number' || !Number.isFinite(value) || value < 0))) {
+      throw createMockError(422, 'VALIDATION_ERROR', field + ' must be a finite non-negative number.');
+    }
+  }
+  if (values.window_type !== 'HARD' && values.window_type !== 'SOFT') {
+    throw createMockError(422, 'VALIDATION_ERROR', 'Explicit window_type (HARD or SOFT) is required.');
+  }
+}
+
+function validWorkWindow(value: unknown): value is { start_hhmm: string; end_hhmm: string } {
+  if (!value || typeof value !== 'object') return false;
+  const window = value as { start_hhmm: string; end_hhmm: string };
+  return isValidHHmm(window.start_hhmm) && isValidHHmm(window.end_hhmm) && window.start_hhmm < window.end_hhmm;
+}
+
+function requireWorkWindow(value: unknown): void {
+  if (!validWorkWindow(value)) throw createMockError(422, 'VALIDATION_ERROR', 'A valid, ordered HH:mm work window is required.');
+}
+
+function resolveShiftWindow(date: string, window: unknown, timezone: string) {
+  if (!validWorkWindow(window)) return null;
+  const startLocal = date + 'T' + window.start_hhmm;
+  const endLocal = date + 'T' + window.end_hhmm;
+  if (!isValidLocalDateTime(startLocal) || !isValidLocalDateTime(endLocal)) return null;
+  try {
+    const start = resolveLocalToUtcIso(startLocal, timezone);
+    const end = resolveLocalToUtcIso(endLocal, timezone);
+    return start.dstStatus === 'CLEAR' && end.dstStatus === 'CLEAR' ? { start, end } : null;
+  } catch {
+    return null;
+  }
+}
+
+function isPlainObject(value: unknown): boolean {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) &&
+    (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+}
+
+function requireRequestBody(body: unknown): void {
+  if (!isPlainObject(body)) throw createMockError(422, 'VALIDATION_ERROR', 'Request body is required.');
+}
+
+function validateVehicleBounds(values: Partial<Vehicle>): void {
+  for (const field of ['max_weight_kg', 'max_volume_m3', 'fixed_cost_minor', 'variable_cost_per_km_minor',
+    'max_route_duration_seconds'] as const) {
+    const value = values[field];
+    if (value === undefined || (value === null && field !== 'max_route_duration_seconds')) continue;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 ||
+        (field === 'max_route_duration_seconds' && value <= 0)) {
+      throw createMockError(422, 'VALIDATION_ERROR', field + ' is outside its allowed bounds.');
+    }
+  }
 }
 
 function validateOrderImportRow(
   acceptedInput: Record<string, string | number | boolean | null>,
   columnMap: Record<string, string>,
-  duplicateCandidate: ImportRow['duplicate_candidate'],
+  duplicateCandidate: ImportDuplicateCandidate | null,
   requireEntities = true
 ): {
   accepted: Record<string, string | number | boolean | null>;
@@ -423,6 +563,7 @@ function validateOrderImportRow(
       message: 'window_latest_local must be a valid local ISO datetime (YYYY-MM-DDTHH:mm).',
     });
   }
+  findings.push(...validateImportDstWindows(winStart, winEnd, String(accepted.utc_offset ?? ''), columnMap));
   if (winStart && winEnd && winStartValid && winEndValid && winStart > winEnd) {
     findings.push({
       column: columnMap.window_earliest_local ?? 'window_earliest_local',
@@ -523,60 +664,183 @@ function validateOrderImportRow(
   }
 
   if (duplicateCandidate && duplicateCandidate.resolution === 'UNRESOLVED') {
-    const refVal = String(accepted.external_reference ?? duplicateCandidate.existing_external_reference ?? '').trim();
+    const message = 'batch_row_number' in duplicateCandidate
+      ? 'Matches import ' + duplicateCandidate.batch_id + ', row ' + duplicateCandidate.batch_row_number + '. No auto-merge.'
+      : 'Matches order ' + duplicateCandidate.existing_order_id + ' (' + duplicateCandidate.existing_requested_date +
+        ', ' + duplicateCandidate.existing_status + '). No auto-merge.';
     findings.push({
       column: columnMap.external_reference ?? 'external_reference',
       field: 'external_reference',
-      original_value: refVal,
+      original_value: String(accepted.external_reference ?? '').trim(),
       code: 'POSSIBLE_DUPLICATE',
-      message: `Matches open order ${duplicateCandidate.existing_order_id} (${duplicateCandidate.existing_requested_date}, ${duplicateCandidate.existing_status}). No auto-merge.`,
+      message,
     });
   }
 
   return { accepted, findings };
 }
 
-/** Independently replays every route from raw domain records (depots, locations, orders)
- * to recompute total road-proxy distance + SOFT lateness penalty without reusing solver totals.
+/** Import matching follows the contract: OPEN and IN_PROGRESS only, excluding PLANNED.
+ * The manual-order helper retains its existing status policy.
  */
-export function recomputeObjectiveFromInputs(routes: PlanRoute[]): number {
+function importMatchKey(values: ImportRow['accepted_values']): {
+  basis: DuplicateCandidate['match_basis']; key: string;
+} | null {
+  const ref = normalizeToken(values.external_reference);
+  if (ref) return { basis: 'EXTERNAL_REFERENCE', key: JSON.stringify([ref]) };
+  const { customer, location } = resolveOrderImportEntities(values);
+  const date = String(values.requested_date ?? '').trim();
+  if (!customer || !location || !date) return null;
+  return { basis: 'CUSTOMER_LOCATION_DATE', key: JSON.stringify([customer.id, location.id, date]) };
+}
+
+function importCandidateIdentity(candidate: ImportDuplicateCandidate): string {
+  return 'batch_row_number' in candidate
+    ? JSON.stringify([candidate.match_basis, candidate.batch_id, candidate.batch_row_number, candidate.match_key])
+    : JSON.stringify([candidate.match_basis, candidate.existing_order_id]);
+}
+
+function currentImportCandidates(row: ImportRow): ImportDuplicateCandidate[] {
+  return row.import_duplicate_candidates ?? (row.duplicate_candidate ? [row.duplicate_candidate] : []);
+}
+
+function findImportCandidates(batch: ImportBatch, row: ImportRow): ImportDuplicateCandidate[] {
+  const match = importMatchKey(row.accepted_values);
+  if (!match) return [];
+  const candidates: ImportDuplicateCandidate[] = [];
+  for (const order of db.orders) {
+    if (order.status !== 'OPEN' && order.status !== 'IN_PROGRESS') continue;
+    if (order.id === row.committed_order_id) continue;
+    const key = match.basis === 'EXTERNAL_REFERENCE'
+      ? JSON.stringify([normalizeToken(order.external_reference)])
+      : JSON.stringify([order.customer_id, order.delivery_location_id, order.requested_date]);
+    if (key !== match.key) continue;
+    const source = batch.rows.find((r) => r.committed_order_id === order.id);
+    candidates.push(source
+      ? { batch_id: batch.id, batch_row_number: source.row_number, match_key: match.key,
+          match_basis: match.basis, resolution: 'UNRESOLVED' }
+      : { existing_order_id: order.id, existing_external_reference: order.external_reference,
+          existing_status: order.status, existing_requested_date: order.requested_date,
+          match_basis: match.basis, resolution: 'UNRESOLVED' });
+  }
+  for (const other of batch.rows) {
+    if (other === row || other.excluded) continue;
+    if (candidates.some((c) => 'batch_row_number' in c && c.batch_row_number === other.row_number)) continue;
+    const otherRef = normalizeToken(other.accepted_values.external_reference);
+    const rowRef = normalizeToken(row.accepted_values.external_reference);
+    let basis: DuplicateCandidate['match_basis'];
+    let key: string;
+    if (rowRef && otherRef) {
+      basis = 'EXTERNAL_REFERENCE';
+      key = JSON.stringify([rowRef]);
+      if (key !== JSON.stringify([otherRef])) continue;
+    } else {
+      // A reference-less row can identify a match by the tuple in either direction.
+      const tuple = importMatchKey({ ...row.accepted_values, external_reference: null });
+      const otherTuple = importMatchKey({ ...other.accepted_values, external_reference: null });
+      if (!tuple || !otherTuple || tuple.key !== otherTuple.key) continue;
+      basis = 'CUSTOMER_LOCATION_DATE';
+      key = tuple.key;
+    }
+    candidates.push({ batch_id: batch.id, batch_row_number: other.row_number,
+      match_key: key, match_basis: basis, resolution: 'UNRESOLVED' });
+  }
+  return candidates.sort((a, b) => importCandidateIdentity(a).localeCompare(importCandidateIdentity(b)));
+}
+
+function reconcileImportOrderRows(batch: ImportBatch, confirmRowNumber?: number): void {
+  for (const row of batch.rows) {
+    if (row.committed_order_id) continue;
+    const previous = currentImportCandidates(row);
+    const previousById = new Map(previous.map((c) => [importCandidateIdentity(c), c]));
+    const matches = row.excluded ? [] : findImportCandidates(batch, row);
+    const sameMatches = matches.length > 0 && matches.length === previousById.size &&
+      matches.every((c) => previousById.has(importCandidateIdentity(c)));
+    const candidates = matches.map((c) => ({
+      ...c,
+      resolution: (confirmRowNumber === row.row_number && sameMatches) ||
+        previousById.get(importCandidateIdentity(c))?.resolution === 'CONFIRMED_DISTINCT'
+        ? 'CONFIRMED_DISTINCT' as const : 'UNRESOLVED' as const,
+    }));
+    row.import_duplicate_candidates = candidates;
+    row.duplicate_candidate = candidates.find((c) => c.resolution === 'UNRESOLVED') ?? candidates[0] ?? null;
+    if (row.excluded) {
+      row.findings = row.findings.filter((f) => f.code !== 'POSSIBLE_DUPLICATE');
+      continue;
+    }
+    const { accepted, findings } = validateOrderImportRow(row.accepted_values, batch.column_map, row.duplicate_candidate);
+    row.accepted_values = accepted;
+    row.findings = findings;
+    row.state = findings.length ? 'NEEDS_REVIEW' : 'READY';
+  }
+}
+
+/** Replay raw inputs independently of the solver's route totals. */
+export function recomputeObjectiveFromInputs(
+  routes: PlanRoute[], inputs: PlanningInputs = db, basis: CostBasis = 'distance_proxy'
+): number | null {
   let total = 0;
   for (const rt of routes) {
-    const depot = db.depots.find((d) => d.id === rt.depot_id);
-    if (!depot) continue;
+    const depot = inputs.depots.find((d) => d.id === rt.depot_id);
+    if (!depot) return null;
     let prevLat = depot.latitude;
     let prevLon = depot.longitude;
-    let cursorMs = new Date(rt.depot_departure_utc).getTime();
-
+    let cursorMs = Date.parse(rt.depot_departure_utc);
+    let distance = 0, duration = 0, penalty = 0;
     for (const stop of rt.stops) {
-      const order = db.orders.find((o) => o.id === stop.order_id);
-      const loc = order ? db.locations.find((l) => l.id === order.delivery_location_id) : undefined;
-      const lat = loc?.latitude ?? stop.latitude;
-      const lon = loc?.longitude ?? stop.longitude;
-      const legDist = haversineMeters(prevLat, prevLon, lat, lon);
-      const legSec = Math.max(300, Math.round(legDist / 11.5));
-      cursorMs += legSec * 1000;
-      total += legDist;
-
-      if (order) {
-        const earliestMs = new Date(order.window_earliest_utc).getTime();
-        const latestMs = new Date(order.window_latest_utc).getTime();
-        if (cursorMs < earliestMs) cursorMs = earliestMs;
-        if (order.window_type === 'SOFT' && cursorMs > latestMs) {
-          const lateSec = Math.round((cursorMs - latestMs) / 1000);
-          total += lateSec * (order.lateness_penalty_rate ?? 0);
-        }
-        cursorMs += (order.service_duration_override_seconds ?? db.company.default_service_duration_seconds) * 1000;
-        prevLat = lat;
-        prevLon = lon;
-      } else {
-        prevLat = lat;
-        prevLon = lon;
+      const order = inputs.orders.find((o) => o.id === stop.order_id);
+      const loc = order && inputs.locations.find((l) => l.id === order.delivery_location_id);
+      if (!order || !loc) return null;
+      const leg = haversineMeters(prevLat, prevLon, loc.latitude, loc.longitude);
+      const travel = Math.max(300, Math.round(leg / 11.5));
+      distance += leg;
+      duration += travel;
+      cursorMs += travel * 1000;
+      const earliest = Date.parse(order.window_earliest_utc);
+      const latest = Date.parse(order.window_latest_utc);
+      if (cursorMs < earliest) {
+        duration += Math.round((earliest - cursorMs) / 1000);
+        cursorMs = earliest;
       }
+      if (order.window_type === 'SOFT' && cursorMs > latest) {
+        penalty += Math.round((cursorMs - latest) / 1000) * (order.lateness_penalty_rate ?? 0);
+      }
+      const service = order.service_duration_override_seconds ?? inputs.company.default_service_duration_seconds;
+      duration += service;
+      cursorMs += service * 1000;
+      prevLat = loc.latitude;
+      prevLon = loc.longitude;
     }
-    total += haversineMeters(prevLat, prevLon, depot.latitude, depot.longitude);
+    const back = haversineMeters(prevLat, prevLon, depot.latitude, depot.longitude);
+    distance += back;
+    duration += Math.max(300, Math.round(back / 11.5));
+    if (basis === 'configured_rates') {
+      const vehicle = inputs.vehicles.find((v) => v.id === rt.vehicle_id);
+      if (!vehicle || vehicle.fixed_cost_minor == null || vehicle.variable_cost_per_km_minor == null ||
+          !Number.isFinite(vehicle.fixed_cost_minor) || !Number.isFinite(vehicle.variable_cost_per_km_minor)) return null;
+      total += vehicle.fixed_cost_minor + Math.round(distance / 1000 * vehicle.variable_cost_per_km_minor) + penalty;
+    } else {
+      total += (basis === 'time_proxy' ? duration : basis === 'weighted_proxy' ? distance + duration : distance) + penalty;
+    }
   }
-  return total;
+  return Number.isFinite(total) ? total : null;
+}
+
+function solverObjective(routes: PlanRoute[], basis: CostBasis): number | null {
+  if (basis === 'configured_rates' && routes.some((r) => r.estimated_cost_minor === null)) return null;
+  return routes.reduce((sum, route) => {
+    if (basis === 'configured_rates') return sum + (route.estimated_cost_minor ?? 0);
+    const proxy = basis === 'time_proxy' ? route.total_duration_seconds :
+      basis === 'weighted_proxy' ? route.total_distance_m + route.total_duration_seconds : route.total_distance_m;
+    return sum + proxy + route.total_lateness_penalty;
+  }, 0);
+}
+
+function configuredRouteCost(basis: CreatePlanningRunPayload['cost_basis'], vehicle: Vehicle,
+  distance: number, penalty: number): number | null {
+  if (basis !== 'configured_rates' || vehicle.fixed_cost_minor == null || vehicle.variable_cost_per_km_minor == null ||
+      !Number.isFinite(vehicle.fixed_cost_minor) || !Number.isFinite(vehicle.variable_cost_per_km_minor)) return null;
+  return vehicle.fixed_cost_minor + Math.round(distance / 1000 * vehicle.variable_cost_per_km_minor) + penalty;
 }
 
 function buildSyntheticPlan(
@@ -584,18 +848,20 @@ function buildSyntheticPlan(
   versionId: string,
   payload: CreatePlanningRunPayload,
   actorName: string,
-  parentLabel?: string
+  parentLabel?: string,
+  inputs: PlanningInputs = capturePlanningInputs()
 ): { version: PlanVersion; run: PlanningRun } {
+  validatePlanningSelection(payload, inputs);
   const selectedOrders = payload.order_ids
-    .map((id) => db.orders.find((o) => o.id === id))
+    .map((id) => inputs.orders.find((o) => o.id === id))
     .filter((o): o is Order => Boolean(o));
 
   // Resolve daily overrides per vehicle (available=false explicitly excludes with no fallback!)
   const resolvedVehicles = payload.vehicle_ids
-    .map((id) => db.vehicles.find((v) => v.id === id))
+    .map((id) => inputs.vehicles.find((v) => v.id === id))
     .filter((v): v is Vehicle => Boolean(v && v.active))
     .map((v) => {
-      const ov = db.overrides.find(
+      const ov = inputs.overrides.find(
         (o) => o.vehicle_id === v.id && o.service_date === payload.requested_date
       );
       if (ov && !ov.available) return null;
@@ -622,10 +888,10 @@ function buildSyntheticPlan(
       const curW = existing.reduce((s, o) => s + (o.weight_kg ?? 0), 0);
       const curV = existing.reduce((s, o) => s + (o.volume_m3 ?? 0), 0);
       const fitW =
-        rv.vehicle.max_weight_kg === null ||
+        !inputs.company.active_dimensions.includes('weight') || rv.vehicle.max_weight_kg === null ||
         curW + (order.weight_kg ?? 0) <= rv.vehicle.max_weight_kg;
       const fitV =
-        rv.vehicle.max_volume_m3 === null ||
+        !inputs.company.active_dimensions.includes('volume') || rv.vehicle.max_volume_m3 === null ||
         curV + (order.volume_m3 ?? 0) <= rv.vehicle.max_volume_m3;
       return fitW && fitV;
     });
@@ -640,8 +906,8 @@ function buildSyntheticPlan(
         order_reference: order.external_reference,
         customer_name: order.customer_name,
         location_label: order.delivery_location_label,
-        latitude: db.locations.find((l) => l.id === order.delivery_location_id)?.latitude ?? 30.05,
-        longitude: db.locations.find((l) => l.id === order.delivery_location_id)?.longitude ?? 31.25,
+        latitude: inputs.locations.find((l) => l.id === order.delivery_location_id)?.latitude ?? 30.05,
+        longitude: inputs.locations.find((l) => l.id === order.delivery_location_id)?.longitude ?? 31.25,
         source_depot_reference: order.source_depot_reference,
         assignment_mode: order.assignment_mode,
         weight_kg: order.weight_kg,
@@ -675,17 +941,15 @@ function buildSyntheticPlan(
   for (const rv of resolvedVehicles) {
     const orders = assignedByVehicle.get(rv.vehicle.id) ?? [];
     if (orders.length === 0) continue;
-    const depot = db.depots.find((d) => d.id === rv.vehicle.depot_id);
+    const depot = inputs.depots.find((d) => d.id === rv.vehicle.depot_id);
     if (!depot) continue;
 
-    const shiftStartResolved = resolveLocalToUtcIso(
-      `${payload.requested_date}T${rv.workWindow.start_hhmm}`,
-      db.company.timezone
-    );
-    const shiftEndResolved = resolveLocalToUtcIso(
-      `${payload.requested_date}T${rv.workWindow.end_hhmm}`,
-      db.company.timezone
-    );
+    const shift = resolveShiftWindow(payload.requested_date, rv.workWindow, inputs.company.timezone);
+    if (!shift) {
+      shiftBoundViolations.push('Invalid or unresolved shift for ' + rv.vehicle.id);
+      continue;
+    }
+    const { start: shiftStartResolved, end: shiftEndResolved } = shift;
     const shiftStartMs = new Date(shiftStartResolved.utcIso).getTime();
     const shiftEndMs = new Date(shiftEndResolved.utcIso).getTime();
 
@@ -705,7 +969,7 @@ function buildSyntheticPlan(
       if (o.source_depot_id !== depot.id) {
         depotViolations.push(`${o.id} (expected depot ${o.source_depot_reference}, routed from ${depot.reference})`);
       }
-      const loc = db.locations.find((l) => l.id === o.delivery_location_id);
+      const loc = inputs.locations.find((l) => l.id === o.delivery_location_id);
       const lat = loc?.latitude ?? depot.latitude + 0.02 * (idx + 1);
       const lon = loc?.longitude ?? depot.longitude + 0.02 * (idx + 1);
       const distM = haversineMeters(prevLat, prevLon, lat, lon);
@@ -733,7 +997,7 @@ function buildSyntheticPlan(
       }
       const penalty =
         o.window_type === 'SOFT' ? latenessSec * (o.lateness_penalty_rate ?? 0) : 0;
-      const svcSec = o.service_duration_override_seconds ?? db.company.default_service_duration_seconds;
+      const svcSec = o.service_duration_override_seconds ?? inputs.company.default_service_duration_seconds;
       curEpoch += svcSec * 1000;
       const departIso = new Date(curEpoch).toISOString();
       cumW += o.weight_kg ?? 0;
@@ -781,7 +1045,7 @@ function buildSyntheticPlan(
     const returnMs = curEpoch + retSec * 1000;
     const returnIso = new Date(returnMs).toISOString();
 
-    if (rv.maxDuration > 0 && rtDur > rv.maxDuration) {
+    if (!Number.isFinite(rv.maxDuration) || rv.maxDuration <= 0 || rtDur > rv.maxDuration) {
       maxDurationViolations.push(`${rv.vehicle.reference} (${rtDur}s > max ${rv.maxDuration}s)`);
     }
     if (returnMs > shiftEndMs) {
@@ -789,14 +1053,14 @@ function buildSyntheticPlan(
       shiftBoundViolations.push(`${rv.vehicle.reference} (returns ${overSec}s after shift end ${rv.workWindow.end_hhmm})`);
     }
     if (
-      db.company.active_dimensions.includes('weight') &&
+      inputs.company.active_dimensions.includes('weight') &&
       rv.vehicle.max_weight_kg !== null &&
       cumW > rv.vehicle.max_weight_kg
     ) {
       capacityViolations.push(`${rv.vehicle.reference} (${cumW.toFixed(2)} kg > ${rv.vehicle.max_weight_kg} kg)`);
     }
     if (
-      db.company.active_dimensions.includes('volume') &&
+      inputs.company.active_dimensions.includes('volume') &&
       rv.vehicle.max_volume_m3 !== null &&
       cumV > rv.vehicle.max_volume_m3
     ) {
@@ -833,7 +1097,7 @@ function buildSyntheticPlan(
       max_route_duration_seconds: rv.maxDuration,
       total_lateness_seconds: rtLate,
       total_lateness_penalty: rtPenalty,
-      estimated_cost_minor: rtDist + rtPenalty,
+      estimated_cost_minor: configuredRouteCost(payload.cost_basis, rv.vehicle, rtDist, rtPenalty),
       stops,
     });
   }
@@ -845,10 +1109,13 @@ function buildSyntheticPlan(
   const partitionDuplicates = assignedIds.length !== uniqueAssignedIds.size;
   const partitionOverlap = [...uniqueAssignedIds].some((id) => unassignedIds.has(id));
   const partitionComplete =
-    uniqueAssignedIds.size + unassignedIds.size === selectedOrders.length &&
+    uniqueAssignedIds.size + unassignedIds.size === payload.order_ids.length &&
     !partitionDuplicates &&
     !partitionOverlap;
   const partitionPassed = partitionComplete && mandatoryUnassigned.length === 0;
+  for (const route of routes) {
+    if (!payload.depot_ids.includes(route.depot_id)) depotViolations.push(route.depot_id + ' not selected');
+  }
   const depotsPassed = depotViolations.length === 0;
   const capacityPassed = capacityViolations.length === 0;
   const twViolations = [
@@ -867,10 +1134,10 @@ function buildSyntheticPlan(
         : 'FEASIBLE';
 
   const OBJECTIVE_TOLERANCE = 1e-6;
-  const objectiveValue = totalDist + totalPenalty;
-  const recomputedObjective = recomputeObjectiveFromInputs(routes);
-  const objectiveDiff = recomputedObjective - objectiveValue;
-  const objectivePassed = Math.abs(objectiveDiff) <= OBJECTIVE_TOLERANCE;
+  const objectiveValue = solverObjective(routes, payload.cost_basis);
+  const recomputedObjective = recomputeObjectiveFromInputs(routes, inputs, payload.cost_basis);
+  const objectiveDiff = objectiveValue === null || recomputedObjective === null ? null : recomputedObjective - objectiveValue;
+  const objectivePassed = objectiveDiff !== null && Math.abs(objectiveDiff) <= OBJECTIVE_TOLERANCE;
 
   const checks = [
     {
@@ -924,9 +1191,11 @@ function buildSyntheticPlan(
     total_duration_seconds: totalDur,
     total_lateness_seconds: totalLate,
     total_lateness_penalty: totalPenalty,
-    estimated_cost_minor: routes.length > 0 ? objectiveValue : null,
+    estimated_cost_minor: payload.cost_basis === 'configured_rates' && routes.length > 0 &&
+      routes.every((r) => r.estimated_cost_minor !== null)
+      ? routes.reduce((sum, r) => sum + (r.estimated_cost_minor ?? 0), 0) : null,
     cost_basis: payload.cost_basis,
-    currency: payload.cost_basis === 'configured_rates' ? db.company.currency : null,
+    currency: payload.cost_basis === 'configured_rates' ? inputs.company.currency : null,
   };
 
   const version: PlanVersion = {
@@ -947,7 +1216,7 @@ function buildSyntheticPlan(
       elapsed_seconds: 1.4,
     },
     verification:
-      outcome === 'INFEASIBLE'
+      outcome === 'INFEASIBLE' && shiftBoundViolations.length === 0
         ? {
             state: 'NOT_RUN',
             checks: [],
@@ -1042,6 +1311,149 @@ function buildSyntheticPlan(
   return { version, run };
 }
 
+/** Replay the edited stop order using the frozen mock matrix and planning inputs. */
+function verifyEditedVersion(version: PlanVersion, run: PlanningRun, inputs: PlanningInputs): void {
+  const violations: Record<string, string[]> = {
+    PARTITION: [], DEPOTS: [], CAPACITY: [], TIME_WINDOWS: [], OBJECTIVE: [],
+  };
+  const seen = new Set<string>();
+  const selected = new Set(run.selected_order_ids);
+  for (const id of selected) {
+    const order = inputs.orders.find((item) => item.id === id);
+    const location = order && inputs.locations.find((item) => item.id === order.delivery_location_id);
+    if (!order || !location || location.customer_id !== order.customer_id) {
+      violations.PARTITION!.push('Invalid customer location for ' + id);
+    }
+  }
+  const routes: PlanRoute[] = [];
+  const usedVehicles = new Set<string>();
+  for (const route of version.routes) {
+    const vehicle = inputs.vehicles.find((v) => v.id === route.vehicle_id);
+    const depot = inputs.depots.find((d) => d.id === route.depot_id);
+    if (!vehicle || !depot || !run.selected_depot_ids.includes(route.depot_id) ||
+        !run.selected_vehicle_ids.includes(route.vehicle_id) || vehicle.depot_id !== depot.id || !depot.active) {
+      violations.DEPOTS!.push('Invalid vehicle or depot for ' + route.id);
+      continue;
+    }
+    if (usedVehicles.has(vehicle.id)) violations.PARTITION!.push('Repeated vehicle ' + vehicle.id);
+    usedVehicles.add(vehicle.id);
+    const override = inputs.overrides.find((o) => o.vehicle_id === vehicle.id && o.service_date === run.requested_date);
+    if (!vehicle.active || override?.available === false) violations.CAPACITY!.push('Unavailable vehicle ' + vehicle.id);
+    const window = override?.work_window_override ?? vehicle.work_window;
+    const maxDuration = override?.max_route_duration_override_seconds ?? vehicle.max_route_duration_seconds;
+    const shift = resolveShiftWindow(run.requested_date, window, inputs.company.timezone);
+    if (!shift) {
+      violations.TIME_WINDOWS!.push('Invalid or unresolved shift for ' + vehicle.id);
+      continue;
+    }
+    const { start, end } = shift;
+    let cursor = Date.parse(start.utcIso);
+    let lat = depot.latitude;
+    let lon = depot.longitude;
+    let distance = 0, drive = 0, wait = 0, service = 0, late = 0, penalty = 0, weight = 0, volume = 0;
+    const stops: PlanRoute['stops'] = [];
+    for (const stop of route.stops) {
+      const order = inputs.orders.find((o) => o.id === stop.order_id);
+      const location = order && inputs.locations.find((l) => l.id === order.delivery_location_id);
+      if (!order || !location || !selected.has(stop.order_id) || seen.has(stop.order_id)) {
+        violations.PARTITION!.push('Unknown or repeated stop ' + stop.order_id);
+        continue;
+      }
+      seen.add(order.id);
+      if (order.source_depot_id !== depot.id) violations.DEPOTS!.push(order.id + ' has a different source depot');
+      if (!order.compatibility_tags.every((tag) => vehicle.compatibility_tags.includes(tag))) {
+        violations.CAPACITY!.push('Incompatible vehicle for ' + order.id);
+      }
+      const leg = haversineMeters(lat, lon, location.latitude, location.longitude);
+      const travel = Math.max(300, Math.round(leg / 11.5));
+      cursor += travel * 1000;
+      const arrival = cursor;
+      const earliest = Date.parse(order.window_earliest_utc);
+      const latest = Date.parse(order.window_latest_utc);
+      if (!Number.isFinite(earliest) || !Number.isFinite(latest)) {
+        violations.TIME_WINDOWS!.push('Invalid window ' + order.id);
+      }
+      const waitSec = Math.max(0, Math.round((earliest - cursor) / 1000));
+      cursor += waitSec * 1000;
+      const serviceStart = cursor;
+      const lateness = Math.max(0, Math.round((cursor - latest) / 1000));
+      if ((order.window_type === 'HARD' && lateness > 0) ||
+          (order.window_type === 'SOFT' && !order.uncapped_lateness &&
+            order.max_allowed_lateness_seconds !== null && lateness > order.max_allowed_lateness_seconds)) {
+        violations.TIME_WINDOWS!.push('Window exceeded for ' + order.id);
+      }
+      const cost = order.window_type === 'SOFT' ? lateness * (order.lateness_penalty_rate ?? 0) : 0;
+      const duration = order.service_duration_override_seconds ?? inputs.company.default_service_duration_seconds;
+      cursor += duration * 1000;
+      weight += order.weight_kg ?? 0;
+      volume += order.volume_m3 ?? 0;
+      distance += leg; drive += travel; wait += waitSec; service += duration; late += lateness; penalty += cost;
+      stops.push({ ...stop, stop_sequence: stops.length + 1, latitude: location.latitude, longitude: location.longitude,
+        arrival_utc: new Date(arrival).toISOString(), service_start_utc: new Date(serviceStart).toISOString(),
+        departure_utc: new Date(cursor).toISOString(), wait_seconds: waitSec, service_seconds: duration,
+        travel_seconds_from_prev: travel, distance_m_from_prev: leg,
+        cumulative_weight_kg: weight, cumulative_volume_m3: volume, lateness_seconds: lateness, lateness_penalty: cost });
+      lat = location.latitude; lon = location.longitude;
+    }
+    const returnDistance = haversineMeters(lat, lon, depot.latitude, depot.longitude);
+    const returnTravel = Math.max(300, Math.round(returnDistance / 11.5));
+    distance += returnDistance; drive += returnTravel;
+    const returnMs = cursor + returnTravel * 1000;
+    const duration = drive + wait + service;
+    if (!Number.isFinite(maxDuration) || maxDuration <= 0 || duration > maxDuration || returnMs > Date.parse(end.utcIso)) {
+      violations.TIME_WINDOWS!.push('Route duration or shift exceeded for ' + vehicle.id);
+    }
+    if ((inputs.company.active_dimensions.includes('weight') && vehicle.max_weight_kg !== null && weight > vehicle.max_weight_kg) ||
+        (inputs.company.active_dimensions.includes('volume') && vehicle.max_volume_m3 !== null && volume > vehicle.max_volume_m3)) {
+      violations.CAPACITY!.push('Capacity exceeded for ' + vehicle.id);
+    }
+    routes.push({ ...route, stops, depot_departure_utc: start.utcIso, depot_return_utc: new Date(returnMs).toISOString(),
+      return_distance_m: returnDistance, return_travel_seconds: returnTravel, total_distance_m: distance,
+      total_drive_seconds: drive, total_wait_seconds: wait, total_service_seconds: service,
+      total_duration_seconds: duration, peak_weight_kg: weight, peak_volume_m3: volume,
+      max_weight_kg: vehicle.max_weight_kg, max_volume_m3: vehicle.max_volume_m3,
+      max_route_duration_seconds: maxDuration, total_lateness_seconds: late, total_lateness_penalty: penalty,
+      estimated_cost_minor: configuredRouteCost(version.kpis.cost_basis, vehicle, distance, penalty) });
+  }
+  const unassigned = new Set<string>();
+  for (const item of version.unassigned_orders) {
+    if (!selected.has(item.order_id) || seen.has(item.order_id) || unassigned.has(item.order_id) ||
+        inputs.orders.find((o) => o.id === item.order_id)?.assignment_mode === 'MANDATORY') {
+      violations.PARTITION!.push('Invalid or mandatory unassigned order ' + item.order_id);
+    }
+    unassigned.add(item.order_id);
+  }
+  if (seen.size + unassigned.size !== run.selected_order_ids.length || !routes.length) {
+    violations.PARTITION!.push('Selection is incomplete or has no candidate route.');
+  }
+  const objective = solverObjective(routes, version.kpis.cost_basis);
+  const recomputed = recomputeObjectiveFromInputs(routes, inputs, version.kpis.cost_basis);
+  const difference = objective === null || recomputed === null ? null : recomputed - objective;
+  const OBJECTIVE_TOLERANCE = 1e-6;
+  if (difference === null || !Number.isFinite(difference) || Math.abs(difference) > OBJECTIVE_TOLERANCE) {
+    violations.OBJECTIVE!.push('Independent objective mismatch.');
+  }
+  const checks = Object.entries(violations).map(([code, errors]) => ({
+    code, label: code, passed: errors.length === 0,
+    detail: errors.length ? errors.join('; ') : 'Mock replay passed for ' + code + '.',
+  }));
+  const failed = checks.filter((c) => !c.passed);
+  version.routes = routes;
+  version.verification = { state: failed.length ? 'FAILED' : 'PASSED', checks,
+    objective_solver: objective, objective_recomputed: recomputed, objective_difference: difference,
+    failure_summary: failed.length ? failed.map((c) => c.code + ': ' + c.detail).join(' | ') : null };
+  version.kpis = { ...version.kpis, served_count: seen.size, unassigned_count: unassigned.size, vehicles_used: routes.length,
+    total_distance_m: routes.reduce((s, r) => s + r.total_distance_m, 0),
+    total_duration_seconds: routes.reduce((s, r) => s + r.total_duration_seconds, 0),
+    total_lateness_seconds: routes.reduce((s, r) => s + r.total_lateness_seconds, 0),
+    total_lateness_penalty: routes.reduce((s, r) => s + r.total_lateness_penalty, 0),
+    estimated_cost_minor: version.kpis.cost_basis === 'configured_rates' && routes.length &&
+      routes.every((r) => r.estimated_cost_minor !== null)
+      ? routes.reduce((s, r) => s + (r.estimated_cost_minor ?? 0), 0) : null };
+  version.deterministic_summary = 'Mock haversine matrix replay; verification ' + version.verification.state +
+    '. Distances, durations and penalties recomputed from the frozen inputs.';
+}
+
 function delay(): Promise<void> {
   return new Promise((r) => setTimeout(r, 40));
 }
@@ -1062,6 +1474,7 @@ export async function handleMockRequest<T>(
 
   // ── Auth ──
   if (m === 'POST' && cleanPath === '/auth/login') {
+    requireRequestBody(options.body);
     const payload = options.body as LoginPayload;
     const email = payload?.email?.trim().toLowerCase();
     const expected = db.passwords[email];
@@ -1098,7 +1511,16 @@ export async function handleMockRequest<T>(
   }
   if (m === 'PATCH' && cleanPath === '/company/settings') {
     requireAdmin(actor);
+    requireRequestBody(options.body);
     const patch = options.body as UpdateCompanySettingsPayload;
+    if (patch.timezone !== undefined) {
+      try {
+        if (typeof patch.timezone !== 'string' || !patch.timezone.trim()) throw new RangeError();
+        new Intl.DateTimeFormat(undefined, { timeZone: patch.timezone });
+      } catch {
+        throw createMockError(422, 'VALIDATION_ERROR', 'Invalid IANA timezone.');
+      }
+    }
     if (patch.active_dimensions && patch.active_dimensions.length === 0) {
       throw createMockError(422, 'VALIDATION_ERROR', 'At least one capacity dimension must remain active.');
     }
@@ -1115,6 +1537,7 @@ export async function handleMockRequest<T>(
   }
   if (m === 'POST' && cleanPath === '/company/memberships') {
     requireAdmin(actor);
+    requireRequestBody(options.body);
     const p = options.body as CreateMembershipPayload;
     if (!p.email || !p.full_name || p.roles.length === 0 || !p.temporary_password) {
       throw createMockError(422, 'VALIDATION_ERROR', 'Email, name, at least one role, and temporary password are required.');
@@ -1144,6 +1567,7 @@ export async function handleMockRequest<T>(
     requireAdmin(actor);
     const mem = db.memberships.find((x) => x.id === memMatch[1]);
     if (!mem) throw createMockError(404, 'NOT_FOUND', 'Membership not found.');
+    requireRequestBody(options.body);
     const p = options.body as UpdateMembershipPayload;
     if (p.full_name !== undefined) mem.full_name = p.full_name;
     if (p.roles !== undefined && p.roles.length > 0) mem.roles = [...p.roles];
@@ -1161,6 +1585,7 @@ export async function handleMockRequest<T>(
   }
   if (m === 'POST' && cleanPath === '/company/import-mappings') {
     requireAdmin(actor);
+    requireRequestBody(options.body);
     const p = options.body as Omit<ImportMappingTemplate, 'id' | 'updated_at' | 'updated_by'>;
     const tpl: ImportMappingTemplate = {
       ...p,
@@ -1176,6 +1601,7 @@ export async function handleMockRequest<T>(
     requireAdmin(actor);
     const tpl = db.templates.find((x) => x.id === tplMatch[1]);
     if (!tpl) throw createMockError(404, 'NOT_FOUND', 'Mapping template not found.');
+    requireRequestBody(options.body);
     Object.assign(tpl, options.body, { updated_at: nowIso(), updated_by: actor.full_name });
     return clone(tpl) as T;
   }
@@ -1185,6 +1611,7 @@ export async function handleMockRequest<T>(
     return clone(db.customers) as T;
   }
   if (m === 'POST' && cleanPath === '/customers') {
+    requireRequestBody(options.body);
     const p = options.body as Partial<Customer>;
     if (!p.display_name?.trim()) {
       throw createMockError(422, 'VALIDATION_ERROR', 'Customer display_name is required.');
@@ -1206,6 +1633,7 @@ export async function handleMockRequest<T>(
   if (m === 'PATCH' && custMatch) {
     const cust = db.customers.find((c) => c.id === custMatch[1]);
     if (!cust) throw createMockError(404, 'NOT_FOUND', 'Customer not found.');
+    requireRequestBody(options.body);
     Object.assign(cust, options.body, { updated_at: nowIso() });
     return clone(cust) as T;
   }
@@ -1218,7 +1646,11 @@ export async function handleMockRequest<T>(
     return clone(enriched) as T;
   }
   if (m === 'POST' && cleanPath === '/locations') {
+    requireRequestBody(options.body);
     const p = options.body as Partial<Location>;
+    if (!db.customers.some((customer) => customer.id === p.customer_id)) {
+      throw createMockError(422, 'VALIDATION_ERROR', 'A valid customer_id is required.');
+    }
     if (p.latitude === undefined || p.longitude === undefined || !isValidLatLon(p.latitude, p.longitude)) {
       throw createMockError(422, 'VALIDATION_ERROR', 'Coordinates must be finite WGS84 decimal degrees.');
     }
@@ -1247,7 +1679,16 @@ export async function handleMockRequest<T>(
   if (m === 'PATCH' && locMatch) {
     const loc = db.locations.find((l) => l.id === locMatch[1]);
     if (!loc) throw createMockError(404, 'NOT_FOUND', 'Location not found.');
+    requireRequestBody(options.body);
     const p = options.body as Partial<Location>;
+    if (p.customer_id !== undefined) {
+      if (!db.customers.some((customer) => customer.id === p.customer_id)) {
+        throw createMockError(422, 'VALIDATION_ERROR', 'A valid customer_id is required.');
+      }
+      if (p.customer_id !== loc.customer_id && db.orders.some((order) => order.delivery_location_id === loc.id)) {
+        throw createMockError(409, 'LOCATION_IN_USE', 'A location referenced by orders cannot change customer.');
+      }
+    }
     if (
       (p.latitude !== undefined || p.longitude !== undefined) &&
       !isValidLatLon(p.latitude ?? loc.latitude, p.longitude ?? loc.longitude)
@@ -1270,8 +1711,10 @@ export async function handleMockRequest<T>(
     return clone(db.depots) as T;
   }
   if (m === 'POST' && cleanPath === '/depots') {
+    requireRequestBody(options.body);
     const p = options.body as Partial<Depot>;
-    if (!isValidLatLon(Number(p.latitude), Number(p.longitude))) {
+    if (p.operating_window !== undefined) requireWorkWindow(p.operating_window);
+    if (typeof p.latitude !== 'number' || typeof p.longitude !== 'number' || !isValidLatLon(p.latitude, p.longitude)) {
       throw createMockError(422, 'VALIDATION_ERROR', 'Depot coordinates must be finite WGS84 numbers.');
     }
     const now = nowIso();
@@ -1295,7 +1738,14 @@ export async function handleMockRequest<T>(
   if (m === 'PATCH' && depMatch) {
     const dep = db.depots.find((d) => d.id === depMatch[1]);
     if (!dep) throw createMockError(404, 'NOT_FOUND', 'Depot not found.');
-    Object.assign(dep, options.body, { updated_at: nowIso() });
+    requireRequestBody(options.body);
+    const patch = options.body as Partial<Depot>;
+    if (patch.operating_window !== undefined) requireWorkWindow(patch.operating_window);
+    const next = { ...dep, ...patch };
+    if (typeof next.latitude !== 'number' || typeof next.longitude !== 'number' || !isValidLatLon(next.latitude, next.longitude)) {
+      throw createMockError(422, 'VALIDATION_ERROR', 'Depot coordinates must be finite WGS84 numbers.');
+    }
+    Object.assign(dep, patch, { updated_at: nowIso() });
     return clone(dep) as T;
   }
 
@@ -1303,13 +1753,19 @@ export async function handleMockRequest<T>(
     return clone(db.vehicles) as T;
   }
   if (m === 'POST' && cleanPath === '/vehicles') {
+    requireRequestBody(options.body);
     const p = options.body as Partial<Vehicle>;
+    if (p.work_window !== undefined) requireWorkWindow(p.work_window);
+    validateVehicleBounds(p);
+    if (!db.depots.some((depot) => depot.id === p.depot_id)) {
+      throw createMockError(422, 'VALIDATION_ERROR', 'A valid depot_id is required.');
+    }
     const now = nowIso();
     const v: Vehicle = {
       id: shortId('veh'),
       reference: p.reference?.trim() || shortId('V').toUpperCase(),
       name: p.name?.trim() || 'New Vehicle',
-      depot_id: p.depot_id ?? db.depots[0]?.id ?? '',
+      depot_id: p.depot_id!,
       max_weight_kg: p.max_weight_kg ?? null,
       max_volume_m3: p.max_volume_m3 ?? null,
       work_window: p.work_window ?? { start_hhmm: '08:00', end_hhmm: '18:00' },
@@ -1331,12 +1787,18 @@ export async function handleMockRequest<T>(
   }
   if (m === 'POST' && ovListMatch) {
     const vid = ovListMatch[1]!;
+    if (!db.vehicles.some((vehicle) => vehicle.id === vid)) {
+      throw createMockError(404, 'NOT_FOUND', 'Vehicle not found.');
+    }
+    requireRequestBody(options.body);
     const p = options.body as CreateVehicleDailyOverridePayload;
-    if (
-      p.available &&
-      p.work_window_override === null &&
-      p.max_route_duration_override_seconds === null
-    ) {
+    if (p.work_window_override != null) requireWorkWindow(p.work_window_override);
+    if (p.max_route_duration_override_seconds != null &&
+        (!Number.isFinite(p.max_route_duration_override_seconds) || p.max_route_duration_override_seconds <= 0)) {
+      throw createMockError(422, 'VALIDATION_ERROR', 'Maximum route duration override must be finite and positive.');
+    }
+    if (p.available !== false && p.work_window_override == null &&
+        p.max_route_duration_override_seconds == null) {
       throw createMockError(
         422,
         'VALIDATION_ERROR',
@@ -1350,9 +1812,9 @@ export async function handleMockRequest<T>(
       id: existingIdx >= 0 ? db.overrides[existingIdx]!.id : shortId('ovr'),
       vehicle_id: vid,
       service_date: p.service_date,
-      available: p.available,
-      work_window_override: p.work_window_override,
-      max_route_duration_override_seconds: p.max_route_duration_override_seconds,
+      available: p.available ?? true,
+      work_window_override: p.work_window_override ?? null,
+      max_route_duration_override_seconds: p.max_route_duration_override_seconds ?? null,
       note: p.note ?? null,
       actor: actor.full_name,
       updated_at: nowIso(),
@@ -1365,7 +1827,14 @@ export async function handleMockRequest<T>(
   if (m === 'PATCH' && vehMatch) {
     const v = db.vehicles.find((x) => x.id === vehMatch[1]);
     if (!v) throw createMockError(404, 'NOT_FOUND', 'Vehicle not found.');
-    Object.assign(v, options.body, { updated_at: nowIso() });
+    requireRequestBody(options.body);
+    const patch = options.body as Partial<Vehicle>;
+    if (patch.work_window !== undefined) requireWorkWindow(patch.work_window);
+    validateVehicleBounds(patch);
+    if (patch.depot_id !== undefined && !db.depots.some((depot) => depot.id === patch.depot_id)) {
+      throw createMockError(422, 'VALIDATION_ERROR', 'A valid depot_id is required.');
+    }
+    Object.assign(v, patch, { updated_at: nowIso() });
     return clone(v) as T;
   }
 
@@ -1378,10 +1847,9 @@ export async function handleMockRequest<T>(
     return clone(db.orderRevisions[ordHistMatch[1]!] ?? []) as T;
   }
   if (m === 'POST' && cleanPath === '/orders') {
+    requireRequestBody(options.body);
     const p = options.body as CreateOrderPayload;
-    if (!p.window_type) {
-      throw createMockError(422, 'VALIDATION_ERROR', 'Explicit window_type (HARD or SOFT) is required.');
-    }
+    validateManualOrder(p);
     const startResolved = resolveLocalToUtcIso(p.window_earliest_local, db.company.timezone, p.utc_offset);
     const endResolved = resolveLocalToUtcIso(p.window_latest_local, db.company.timezone, p.utc_offset);
     const worstDst = startResolved.dstStatus !== 'CLEAR' ? startResolved.dstStatus : endResolved.dstStatus;
@@ -1391,7 +1859,7 @@ export async function handleMockRequest<T>(
     const cust = db.customers.find((c) => c.id === p.customer_id);
     const loc = db.locations.find((l) => l.id === p.delivery_location_id);
     const dep = db.depots.find((d) => d.id === p.source_depot_id);
-    if (!cust || !loc || !dep) {
+    if (!cust || !loc || !dep || loc.customer_id !== cust.id) {
       throw createMockError(422, 'VALIDATION_ERROR', 'Valid customer, delivery location, and fixed source depot are required.');
     }
     const offset = startResolved.dstStatus !== 'CLEAR' ? startResolved.offset : endResolved.offset;
@@ -1451,6 +1919,7 @@ export async function handleMockRequest<T>(
   if (m === 'PATCH' && ordMatch) {
     const order = db.orders.find((o) => o.id === ordMatch[1]);
     if (!order) throw createMockError(404, 'NOT_FOUND', 'Order not found.');
+    requireRequestBody(options.body);
     const p = options.body as Partial<CreateOrderPayload> & { duplicate_resolution?: 'CONFIRMED_DISTINCT' | 'EXCLUDED_BY_USER' };
     const now = nowIso();
     const revs = db.orderRevisions[order.id] ?? [];
@@ -1477,12 +1946,29 @@ export async function handleMockRequest<T>(
       });
     };
 
+    const nextEarliest = p.window_earliest_local ?? order.window_earliest_local;
+    const nextLatest = p.window_latest_local ?? order.window_latest_local;
+    const windowsChanged = p.window_earliest_local !== undefined || p.window_latest_local !== undefined;
+    const explicitOffsetArg = p.utc_offset !== undefined ? p.utc_offset :
+      windowsChanged ? null : order.utc_offset;
+    validateManualOrder({ ...order, ...p, window_earliest_local: nextEarliest,
+      window_latest_local: nextLatest, utc_offset: explicitOffsetArg });
+    const startResolved = resolveLocalToUtcIso(nextEarliest, db.company.timezone, explicitOffsetArg);
+    const endResolved = resolveLocalToUtcIso(nextLatest, db.company.timezone, explicitOffsetArg);
+    const nextDst = startResolved.dstStatus !== 'CLEAR' ? startResolved.dstStatus : endResolved.dstStatus;
+
     if (p.duplicate_resolution && order.duplicate_candidates.length > 0) {
       order.duplicate_candidates = order.duplicate_candidates.map((dc) => ({
         ...dc,
         resolution: p.duplicate_resolution!,
       }));
-      order.review_state = 'READY';
+      if (p.duplicate_resolution === 'EXCLUDED_BY_USER') {
+        order.status = 'CANCELLED';
+        order.review_state = 'NEEDS_REVIEW';
+      } else {
+        const location = db.locations.find((loc) => loc.id === order.delivery_location_id);
+        order.review_state = location?.review_state === 'NEEDS_REVIEW' ? 'NEEDS_REVIEW' : 'READY';
+      }
       revs.unshift({
         id: shortId('rev'),
         order_id: order.id,
@@ -1495,23 +1981,6 @@ export async function handleMockRequest<T>(
         reason: p.reason || 'Dispatcher reviewed duplicate candidate',
         created_at: now,
       });
-    }
-
-    const nextEarliest = p.window_earliest_local ?? order.window_earliest_local;
-    const nextLatest = p.window_latest_local ?? order.window_latest_local;
-    const explicitOffsetArg = p.utc_offset !== undefined && p.utc_offset !== null && p.utc_offset !== '' ? p.utc_offset : null;
-    const startResolved = resolveLocalToUtcIso(nextEarliest, db.company.timezone, explicitOffsetArg);
-    const endResolved = resolveLocalToUtcIso(nextLatest, db.company.timezone, explicitOffsetArg);
-    const nextDst = startResolved.dstStatus !== 'CLEAR' ? startResolved.dstStatus : endResolved.dstStatus;
-    if (nextEarliest > nextLatest) {
-      throw createMockError(422, 'VALIDATION_ERROR', 'Earliest window time must be less than or equal to latest window time.');
-    }
-    if (
-      (p.window_earliest_local !== undefined || p.window_latest_local !== undefined || explicitOffsetArg !== null) &&
-      nextDst !== 'CLEAR' &&
-      !explicitOffsetArg
-    ) {
-      throw createMockError(422, 'DST_REVIEW_REQUIRED', 'Ambiguous/non-existent DST local time requires explicit UTC offset.');
     }
 
     if (p.weight_kg !== undefined && p.weight_kg !== order.weight_kg) {
@@ -1532,8 +2001,7 @@ export async function handleMockRequest<T>(
     }
     if (p.window_earliest_local !== undefined || p.window_latest_local !== undefined || explicitOffsetArg !== null) {
       const resolvedOffset =
-        explicitOffsetArg ??
-        (startResolved.dstStatus !== 'CLEAR' ? startResolved.offset : endResolved.offset);
+        startResolved.dstStatus !== 'CLEAR' ? startResolved.offset : endResolved.offset;
       if (resolvedOffset !== order.utc_offset) {
         recordChange('utc_offset', order.utc_offset, resolvedOffset, 'offset');
         order.utc_offset = resolvedOffset;
@@ -1582,6 +2050,7 @@ export async function handleMockRequest<T>(
     return clone(b) as T;
   }
   if (m === 'POST' && cleanPath === '/imports') {
+    requireRequestBody(options.body);
     const p = options.body as CreateImportPayload;
     const now = nowIso();
     const tpl = p.mapping_template_id
@@ -1631,61 +2100,25 @@ export async function handleMockRequest<T>(
   if (m === 'PATCH' && impMapMatch) {
     const batch = db.imports.find((x) => x.id === impMapMatch[1]);
     if (!batch) throw createMockError(404, 'NOT_FOUND', 'Import batch not found.');
+    if (batch.rows.some((row) => row.committed_order_id)) {
+      throw createMockError(409, 'IMPORT_ALREADY_PARTIALLY_COMMITTED', 'Committed rows cannot be remapped.');
+    }
+    requireRequestBody(options.body);
     const p = options.body as { column_map: Record<string, string>; save_as_template?: string };
     batch.column_map = { ...p.column_map };
     batch.mapping_template_mismatch = false;
     batch.status = 'REVIEWING';
 
-    // Validate rows deterministically against mapped fields
     batch.rows = batch.rows.map((row) => {
-      const mapped: Record<string, string | number | boolean | null> = {};
+      const mapped: ImportRow['accepted_values'] = {};
       for (const [target, srcHeader] of Object.entries(batch.column_map)) {
-        if (!srcHeader) continue;
-        mapped[target] = row.original_cells[srcHeader] ?? '';
+        if (srcHeader) mapped[target] = row.original_cells[srcHeader] ?? '';
       }
-      const refVal = String(mapped.external_reference ?? '').trim();
-      const dupMatch =
-        batch.entity_type === 'orders' && refVal
-          ? db.orders.find(
-              (o) =>
-                (o.status === 'OPEN' || o.status === 'IN_PROGRESS') &&
-                o.external_reference?.toLowerCase() === refVal.toLowerCase()
-            )
-          : null;
-      const duplicateCandidate: ImportRow['duplicate_candidate'] = dupMatch
-        ? {
-            existing_order_id: dupMatch.id,
-            existing_external_reference: dupMatch.external_reference,
-            existing_status: dupMatch.status,
-            existing_requested_date: dupMatch.requested_date,
-            match_basis: 'EXTERNAL_REFERENCE',
-            resolution: 'UNRESOLVED',
-          }
-        : null;
-
-      if (batch.entity_type === 'orders') {
-        const { accepted, findings } = validateOrderImportRow(
-          mapped,
-          batch.column_map,
-          duplicateCandidate
-        );
-        return {
-          ...row,
-          accepted_values: accepted,
-          findings,
-          duplicate_candidate: duplicateCandidate,
-          state: findings.length > 0 ? 'NEEDS_REVIEW' : 'READY',
-        };
-      }
-
-      return {
-        ...row,
-        accepted_values: mapped,
-        findings: [],
-        duplicate_candidate: null,
-        state: 'READY',
-      };
+      return batch.entity_type === 'orders'
+        ? { ...row, accepted_values: mapped }
+        : { ...row, accepted_values: mapped, findings: [], duplicate_candidate: null, state: 'READY' as const };
     });
+    if (batch.entity_type === 'orders') reconcileImportOrderRows(batch);
     batch.counts = recomputeCounts(batch.rows);
     return clone(batch) as T;
   }
@@ -1696,50 +2129,31 @@ export async function handleMockRequest<T>(
     const rowNum = Number(impRowMatch[2]);
     const row = batch.rows.find((r) => r.row_number === rowNum);
     if (!row) throw createMockError(404, 'NOT_FOUND', 'Import row not found.');
+    requireRequestBody(options.body);
     const p = options.body as ReviewImportRowPayload;
     if (!p.reason?.trim()) {
       throw createMockError(422, 'VALIDATION_ERROR', 'A human review reason is required for every row decision.');
     }
+    if (row.committed_order_id) throw createMockError(409, 'ROW_ALREADY_COMMITTED', 'This row was already committed.');
     const now = nowIso();
     row.accepted_values = { ...row.accepted_values, ...p.accepted_values };
     row.reviewed_by = actor.full_name;
     row.reviewed_at = now;
     row.review_reason = p.reason.trim();
-    if (p.action === 'EXCLUDE') {
-      row.excluded = true;
-    } else {
-      row.excluded = false;
-      if (p.action === 'CONFIRM_DISTINCT' && row.duplicate_candidate) {
-        row.duplicate_candidate = { ...row.duplicate_candidate, resolution: 'CONFIRMED_DISTINCT' };
-      }
-      if (batch.entity_type === 'orders') {
-        const { accepted, findings } = validateOrderImportRow(
-          row.accepted_values,
-          batch.column_map,
-          row.duplicate_candidate
-        );
-        row.accepted_values = accepted;
-        row.findings = findings;
-        row.state =
-          findings.length === 0 &&
-          (!row.duplicate_candidate || row.duplicate_candidate.resolution !== 'UNRESOLVED')
-            ? 'READY'
-            : 'NEEDS_REVIEW';
-      } else {
-        row.findings = row.findings.filter((f) => {
-          if (f.code === 'POSSIBLE_DUPLICATE') {
-            return Boolean(row.duplicate_candidate && row.duplicate_candidate.resolution === 'UNRESOLVED');
-          }
-          if (!f.field) return false;
-          const val = row.accepted_values[f.field];
-          return val === null || val === undefined || String(val).trim() === '';
-        });
-        row.state =
-          row.findings.length === 0 &&
-          (!row.duplicate_candidate || row.duplicate_candidate.resolution !== 'UNRESOLVED')
-            ? 'READY'
-            : 'NEEDS_REVIEW';
-      }
+    row.excluded = p.action === 'EXCLUDE';
+    if (batch.entity_type === 'orders') {
+      // Only the match set shown before this edit may be confirmed by this action.
+      reconcileImportOrderRows(batch, p.action === 'CONFIRM_DISTINCT' ? rowNum : undefined);
+    } else if (!row.excluded) {
+      row.findings = row.findings.filter((f) => {
+        if (f.code === 'POSSIBLE_DUPLICATE') {
+          return Boolean(row.duplicate_candidate && row.duplicate_candidate.resolution === 'UNRESOLVED');
+        }
+        if (!f.field) return false;
+        const val = row.accepted_values[f.field];
+        return val === null || val === undefined || String(val).trim() === '';
+      });
+      row.state = row.findings.length ? 'NEEDS_REVIEW' : 'READY';
     }
     batch.counts = recomputeCounts(batch.rows);
     return clone(batch) as T;
@@ -1750,93 +2164,126 @@ export async function handleMockRequest<T>(
     if (!batch) throw createMockError(404, 'NOT_FOUND', 'Import batch not found.');
     const now = nowIso();
     let downgradedDuringCommit = 0;
-    // Materialize READY, non-excluded rows into operational collections in mock mode
-    batch.rows
-      .filter((r) => !r.excluded && r.state === 'READY')
-      .forEach((r) => {
-        if (batch.entity_type === 'orders') {
-          const { accepted, findings } = validateOrderImportRow(
-            r.accepted_values,
-            batch.column_map,
-            r.duplicate_candidate
-          );
-          r.accepted_values = accepted;
-          const { customer: cust, location: loc, depot: dep } = resolveOrderImportEntities(accepted);
-          if (findings.length > 0 || !cust || !loc || !dep) {
-            r.findings = findings;
-            r.state = 'NEEDS_REVIEW';
-            downgradedDuringCommit += 1;
-            return;
-          }
-          const vals = accepted;
-          const ref = String(vals.external_reference ?? '').trim() || null;
-          const newId = `ORD-${1009 + db.orders.length}`;
-          const wtType = String(vals.window_type).toUpperCase() === 'SOFT' ? 'SOFT' : 'HARD';
-          const reqDate = String(vals.requested_date || new Date().toISOString().slice(0, 10));
-          const wStart = String(vals.window_earliest_local || `${reqDate}T08:00`);
-          const wEnd = String(vals.window_latest_local || `${reqDate}T12:00`);
-          const startResolved = resolveLocalToUtcIso(wStart, db.company.timezone);
-          const endResolved = resolveLocalToUtcIso(wEnd, db.company.timezone);
-          const worstDst = startResolved.dstStatus !== 'CLEAR' ? startResolved.dstStatus : endResolved.dstStatus;
-          const resolvedOffset =
-            startResolved.dstStatus !== 'CLEAR' ? startResolved.offset : endResolved.offset;
-          db.orders.unshift({
-            id: newId,
-            external_reference: ref,
-            customer_id: cust.id,
-            customer_name: cust.display_name,
-            delivery_location_id: loc.id,
-            delivery_location_label: loc.label,
-            source_depot_id: dep.id,
-            source_depot_reference: dep.reference,
-            requested_date: reqDate,
-            weight_kg: parseFiniteNonNegativeNumber(vals.weight_kg),
-            volume_m3: parseFiniteNonNegativeNumber(vals.volume_m3),
-            window_earliest_local: wStart,
-            window_latest_local: wEnd,
-            window_earliest_utc: startResolved.utcIso,
-            window_latest_utc: endResolved.utcIso,
-            dst_status: worstDst,
-            utc_offset: resolvedOffset,
-            window_type: wtType,
-            max_allowed_lateness_seconds:
-              wtType === 'SOFT' && parseBooleanFlag(vals.uncapped_lateness) !== true
-                ? parseFiniteNonNegativeNumber(vals.max_allowed_lateness_seconds)
-                : null,
-            uncapped_lateness: wtType === 'SOFT' ? parseBooleanFlag(vals.uncapped_lateness) === true : false,
-            lateness_penalty_rate:
-              wtType === 'SOFT' ? parseFiniteNonNegativeNumber(vals.lateness_penalty_rate) : null,
-            service_duration_override_seconds: null,
-            compatibility_tags: ['standard'],
-            assignment_mode:
-              String(vals.assignment_mode ?? 'OPTIONAL').toUpperCase() === 'MANDATORY'
-                ? 'MANDATORY'
-                : 'OPTIONAL',
-            status: 'OPEN',
-            review_state: loc.review_state === 'NEEDS_REVIEW' ? 'NEEDS_REVIEW' : 'READY',
-            source: `${r.file_name} / ${r.sheet} / row ${r.row_number}`,
-            duplicate_candidates: [],
-            created_at: now,
-            updated_at: now,
-          });
-          db.orderRevisions[newId] = [
-            {
-              id: shortId('rev'),
-              order_id: newId,
-              field: 'import_commit',
-              original_value: null,
-              accepted_value: `${ref ?? newId} (${vals.weight_kg ?? '—'} kg)`,
-              unit: 'canonical',
-              source: `${r.file_name} / ${r.sheet} / row ${r.row_number}`,
-              actor: actor.full_name,
-              reason: r.review_reason || 'Committed ready row from import batch',
-              created_at: now,
-            },
-          ];
+    const readyRows = batch.rows.filter((r) => !r.excluded && r.state === 'READY' && !r.committed_order_id);
+    for (const r of readyRows) {
+      if (batch.entity_type === 'orders') {
+        // Reconcile against current orders and all active rows before every insertion.
+        // committed_order_id maps earlier insertions back to the same batch-row identity.
+        reconcileImportOrderRows(batch);
+        const { accepted, findings } = validateOrderImportRow(
+          r.accepted_values, batch.column_map, r.duplicate_candidate
+        );
+        r.accepted_values = accepted;
+        const { customer: cust, location: loc, depot: dep } = resolveOrderImportEntities(accepted);
+        if (r.state !== 'READY' || findings.length > 0 || !cust || !loc || !dep) {
+          r.findings = findings;
+          r.state = 'NEEDS_REVIEW';
+          downgradedDuringCommit += 1;
+          continue;
         }
-      });
+        const vals = accepted;
+        const ref = String(vals.external_reference ?? '').trim() || null;
+        const newId = `ORD-${1009 + db.orders.length}`;
+        const wtType = String(vals.window_type).toUpperCase() === 'SOFT' ? 'SOFT' : 'HARD';
+        const { requestedDate: reqDate, wStart, wEnd } = effectiveImportWindows(vals, now.slice(0, 10));
+        const effectiveDstFindings = validateImportDstWindows(
+          wStart, wEnd, String(vals.utc_offset ?? ''), batch.column_map
+        );
+        if (effectiveDstFindings.length > 0) {
+          r.findings = [...r.findings, ...effectiveDstFindings];
+          r.state = 'NEEDS_REVIEW';
+          downgradedDuringCommit += 1;
+          continue;
+        }
+        const offset = String(vals.utc_offset ?? '');
+        const startResolved = resolveLocalToUtcIso(wStart, db.company.timezone,
+          detectDstReviewLocal(wStart, db.company.timezone) === 'AMBIGUOUS' ? offset : null);
+        const endResolved = resolveLocalToUtcIso(wEnd, db.company.timezone,
+          detectDstReviewLocal(wEnd, db.company.timezone) === 'AMBIGUOUS' ? offset : null);
+        const worstDst = startResolved.dstStatus !== 'CLEAR' ? startResolved.dstStatus : endResolved.dstStatus;
+        const resolvedOffset =
+          startResolved.dstStatus !== 'CLEAR' ? startResolved.offset : endResolved.offset;
+        db.orders.unshift({
+          id: newId,
+          external_reference: ref,
+          customer_id: cust.id,
+          customer_name: cust.display_name,
+          delivery_location_id: loc.id,
+          delivery_location_label: loc.label,
+          source_depot_id: dep.id,
+          source_depot_reference: dep.reference,
+          requested_date: reqDate,
+          weight_kg: parseFiniteNonNegativeNumber(vals.weight_kg),
+          volume_m3: parseFiniteNonNegativeNumber(vals.volume_m3),
+          window_earliest_local: wStart,
+          window_latest_local: wEnd,
+          window_earliest_utc: startResolved.utcIso,
+          window_latest_utc: endResolved.utcIso,
+          dst_status: worstDst,
+          utc_offset: resolvedOffset,
+          window_type: wtType,
+          max_allowed_lateness_seconds:
+            wtType === 'SOFT' && parseBooleanFlag(vals.uncapped_lateness) !== true
+              ? parseFiniteNonNegativeNumber(vals.max_allowed_lateness_seconds)
+              : null,
+          uncapped_lateness: wtType === 'SOFT' ? parseBooleanFlag(vals.uncapped_lateness) === true : false,
+          lateness_penalty_rate:
+            wtType === 'SOFT' ? parseFiniteNonNegativeNumber(vals.lateness_penalty_rate) : null,
+          service_duration_override_seconds: null,
+          compatibility_tags: ['standard'],
+          assignment_mode:
+            String(vals.assignment_mode ?? 'OPTIONAL').toUpperCase() === 'MANDATORY'
+              ? 'MANDATORY'
+              : 'OPTIONAL',
+          status: 'OPEN',
+          review_state: loc.review_state === 'NEEDS_REVIEW' ? 'NEEDS_REVIEW' : 'READY',
+          source: `${r.file_name} / ${r.sheet} / row ${r.row_number}`,
+          duplicate_candidates: [],
+          created_at: now,
+          updated_at: now,
+        });
+        r.committed_order_id = newId;
+        db.orderRevisions[newId] = [
+          {
+            id: shortId('rev'),
+            order_id: newId,
+            field: 'import_commit',
+            original_value: null,
+            accepted_value: `${ref ?? newId} (${vals.weight_kg ?? '—'} kg)`,
+            unit: 'canonical',
+            source: `${r.file_name} / ${r.sheet} / row ${r.row_number}`,
+            actor: actor.full_name,
+            reason: r.review_reason || 'Committed ready row from import batch',
+            created_at: now,
+          },
+        ];
+      }
+    }
+    if (batch.entity_type === 'orders') {
+      reconcileImportOrderRows(batch);
+      // Recheck effective defaults on every attempt, including rows already awaiting review.
+      for (const row of batch.rows) {
+        if (row.excluded || row.committed_order_id) continue;
+        const { wStart, wEnd } = effectiveImportWindows(row.accepted_values, now.slice(0, 10));
+        const findings = validateImportDstWindows(
+          wStart, wEnd, String(row.accepted_values.utc_offset ?? ''), batch.column_map
+        );
+        for (const finding of findings) {
+          if (!row.findings.some((f) => f.code === finding.code && f.field === finding.field)) {
+            row.findings.push(finding);
+          }
+        }
+        if (findings.length > 0) row.state = 'NEEDS_REVIEW';
+      }
+    }
+    const unresolvedDuplicates = batch.rows.some((r) => !r.excluded && !r.committed_order_id &&
+      currentImportCandidates(r).some((c) => c.resolution === 'UNRESOLVED'));
     batch.counts = recomputeCounts(batch.rows);
-    if (downgradedDuringCommit === 0) {
+    const unresolvedDst = batch.rows.some((r) => !r.excluded && !r.committed_order_id &&
+      r.findings.some((f) => f.code === 'DST_REVIEW_REQUIRED'));
+    const remainingReview = batch.rows.some((r) => !r.excluded && !r.committed_order_id &&
+      (r.state === 'NEEDS_REVIEW' || r.state === 'BLOCKED'));
+    if (downgradedDuringCommit === 0 && !unresolvedDuplicates && !unresolvedDst && !remainingReview) {
       batch.status = 'COMMITTED';
       batch.committed_at = now;
     } else {
@@ -1865,13 +2312,16 @@ export async function handleMockRequest<T>(
       }
       return clone(cached.response) as T;
     }
+    requireRequestBody(options.body);
     const p = options.body as CreatePlanningRunPayload;
     if (!p.order_ids?.length || !p.vehicle_ids?.length) {
       throw createMockError(422, 'VALIDATION_ERROR', 'Select at least one order and one vehicle.');
     }
     const runId = shortId('run');
     const verId = shortId('pv');
-    const { run, version } = buildSyntheticPlan(runId, verId, p, actor.full_name);
+    const inputs = capturePlanningInputs();
+    const { run, version } = buildSyntheticPlan(runId, verId, p, actor.full_name, undefined, inputs);
+    db.planningSnapshots[verId] = inputs;
     const now = nowIso();
     run.idempotency_key = options.idempotencyKey;
     // Newly submitted jobs begin in QUEUED so UI polls through real observed transitions.
@@ -1969,17 +2419,100 @@ export async function handleMockRequest<T>(
     }
     const parentRun = db.runs.find((r) => r.id === scenarioMatch[1]);
     if (!parentRun) throw createMockError(404, 'NOT_FOUND', 'Parent planning run not found.');
+    requireRequestBody(options.body);
     const p = options.body as CreateScenarioPayload;
-    const parentVer = db.versions[p.parent_plan_version_id];
+    const parentRef = parentRun.versions.find((v) => v.version_number === Number(scenarioMatch[2]));
+    const parentVer = parentRef ? db.versions[parentRef.id] : undefined;
     if (!parentVer) throw createMockError(404, 'NOT_FOUND', 'Parent plan version not found.');
+    if (parentVer.id !== p.parent_plan_version_id || parentVer.run_id !== parentRun.id) {
+      throw createMockError(409, 'PARENT_VERSION_MISMATCH', 'Parent version must match the requested run and version.');
+    }
+    const inputs = clone(db.planningSnapshots[parentVer.id] ?? capturePlanningInputs());
+    // New selections may have been created after the parent snapshot.
+    for (const id of p.added_order_ids ?? []) {
+      if (inputs.orders.some((order) => order.id === id)) continue;
+      const order = db.orders.find((item) => item.id === id);
+      if (!order) continue;
+      inputs.orders.push(clone(order));
+      const location = db.locations.find((item) => item.id === order.delivery_location_id);
+      if (location && !inputs.locations.some((item) => item.id === location.id)) inputs.locations.push(clone(location));
+      const depot = db.depots.find((item) => item.id === order.source_depot_id);
+      if (depot && !inputs.depots.some((item) => item.id === depot.id)) inputs.depots.push(clone(depot));
+    }
+    for (const id of p.vehicle_ids ?? []) {
+      if (inputs.vehicles.some((vehicle) => vehicle.id === id)) continue;
+      const vehicle = db.vehicles.find((item) => item.id === id);
+      if (!vehicle) continue;
+      inputs.vehicles.push(clone(vehicle));
+      const depot = db.depots.find((item) => item.id === vehicle.depot_id);
+      if (depot && !inputs.depots.some((item) => item.id === depot.id)) inputs.depots.push(clone(depot));
+    }
+    for (const [id, duration] of Object.entries(p.service_duration_overrides ?? {})) {
+      const order = inputs.orders.find((o) => o.id === id);
+      if (!order || !Number.isFinite(duration) || duration < 0) {
+        throw createMockError(422, 'VALIDATION_ERROR', 'Invalid service duration override.');
+      }
+      order.service_duration_override_seconds = duration;
+    }
+    if (p.vehicle_daily_overrides !== undefined && !isPlainObject(p.vehicle_daily_overrides)) {
+      throw createMockError(422, 'VALIDATION_ERROR', 'Vehicle daily overrides must be an object.');
+    }
+    for (const [id, patch] of Object.entries(p.vehicle_daily_overrides ?? {})) {
+      if (!isPlainObject(patch)) throw createMockError(422, 'VALIDATION_ERROR', 'Each vehicle daily override must be an object.');
+      if (patch.work_window_override != null) requireWorkWindow(patch.work_window_override);
+      if (!inputs.vehicles.some((v) => v.id === id) ||
+          (patch.max_route_duration_override_seconds != null &&
+            (!Number.isFinite(patch.max_route_duration_override_seconds) || patch.max_route_duration_override_seconds <= 0))) {
+        throw createMockError(422, 'VALIDATION_ERROR', 'Invalid vehicle daily override.');
+      }
+      const existing = inputs.overrides.find((o) => o.vehicle_id === id && o.service_date === parentRun.requested_date);
+      const next: VehicleDailyOverride = {
+        id: existing?.id ?? shortId('ovr'), vehicle_id: id, service_date: parentRun.requested_date,
+        available: patch.available ?? existing?.available ?? true,
+        work_window_override: patch.work_window_override === undefined ? existing?.work_window_override ?? null : patch.work_window_override,
+        max_route_duration_override_seconds: patch.max_route_duration_override_seconds === undefined
+          ? existing?.max_route_duration_override_seconds ?? null : patch.max_route_duration_override_seconds,
+        note: existing?.note ?? null, actor: actor.full_name, updated_at: nowIso(),
+      };
+      inputs.overrides = inputs.overrides.filter((o) => !(o.vehicle_id === id && o.service_date === parentRun.requested_date));
+      inputs.overrides.push(next);
+    }
+    const baseIds = new Set([
+      ...parentVer.routes.flatMap((route) => route.stops.map((stop) => stop.order_id)),
+      ...parentVer.unassigned_orders.filter((order) => order.resolution?.action !== 'exclude').map((order) => order.order_id),
+    ]);
     const excluded = new Set(p.excluded_order_ids ?? []);
-    const orderIds = Array.from(
-      new Set([
-        ...parentRun.selected_order_ids.filter((id) => !excluded.has(id)),
-        ...(p.added_order_ids ?? []),
-      ])
-    );
-    const vehicleIds = p.vehicle_ids?.length ? p.vehicle_ids : parentRun.selected_vehicle_ids;
+    const parentModes = new Map([
+      ...parentVer.unassigned_orders.map((order) => [order.order_id, order.assignment_mode] as const),
+      ...parentVer.routes.flatMap((route) => route.stops.map((stop) => [stop.order_id, stop.assignment_mode] as const)),
+    ]);
+    if ([...excluded].some((id) => !baseIds.has(id) || parentModes.get(id) === 'MANDATORY' ||
+      inputs.orders.find((order) => order.id === id)?.assignment_mode === 'MANDATORY')) {
+      throw createMockError(409, 'MANDATORY_ORDER', 'Only selected optional orders may be excluded.');
+    }
+    const orderIds = Array.from(new Set([
+      ...[...baseIds].filter((id) => !excluded.has(id)),
+      ...(p.added_order_ids ?? []),
+    ]));
+    const vehicleIds = p.vehicle_ids ?? parentRun.selected_vehicle_ids;
+    const policyOverride = p.objective_policy_override;
+    const policyBases = new Map<string, CostBasis>([
+      ['pol-distance-proxy', 'distance_proxy'],
+      ['pol-time-proxy', 'time_proxy'],
+      ['pol-weighted-proxy', 'weighted_proxy'],
+      ['pol-configured-rates', 'configured_rates'],
+    ]);
+    const overrideBasis = policyOverride === undefined ? undefined :
+      policyOverride === db.company.objective_policy.policy_id ? db.company.objective_policy.cost_basis :
+      policyBases.get(policyOverride);
+    if (policyOverride !== undefined && !overrideBasis) {
+      throw createMockError(422, 'VALIDATION_ERROR', 'Unknown objective policy override.');
+    }
+    const depotIds = Array.from(new Set([
+      ...parentRun.selected_depot_ids,
+      ...inputs.orders.filter((order) => orderIds.includes(order.id)).map((order) => order.source_depot_id),
+      ...inputs.vehicles.filter((vehicle) => vehicleIds.includes(vehicle.id)).map((vehicle) => vehicle.depot_id),
+    ]));
     const childRunId = shortId('run');
     const childVerId = shortId('pv');
     const { run, version } = buildSyntheticPlan(
@@ -1990,19 +2523,21 @@ export async function handleMockRequest<T>(
         requested_date: parentRun.requested_date,
         order_ids: orderIds,
         vehicle_ids: vehicleIds,
-        depot_ids: parentRun.selected_depot_ids,
+        depot_ids: depotIds,
         objective_policy_id: p.objective_policy_override ?? parentRun.objective_policy_id,
-        cost_basis: parentRun.cost_basis,
+        cost_basis: overrideBasis ?? parentRun.cost_basis,
         solver_time_seconds: p.solver_time_seconds ?? parentRun.solver_time_seconds,
       },
       actor.full_name,
-      `${parentRun.id} v${parentVer.version_number}`
+      parentRun.id + ' v' + parentVer.version_number,
+      inputs
     );
     run.parent_run_id = parentRun.id;
     run.parent_plan_version_id = parentVer.id;
     run.scenario_label = p.scenario_label;
     run.idempotency_key = options.idempotencyKey;
     db.versions[childVerId] = version;
+    db.planningSnapshots[childVerId] = inputs;
     db.runs.unshift(run);
     db.runEvents[childRunId] = [
       {
@@ -2033,6 +2568,13 @@ export async function handleMockRequest<T>(
     if (!run || !priorRef || !priorVer) {
       throw createMockError(404, 'NOT_FOUND', 'Plan version not found.');
     }
+    if (run.job.status !== 'COMPLETED') {
+      throw createMockError(409, 'JOB_NOT_COMPLETED', 'Planning job is not complete.');
+    }
+    if (priorVer.approval.state === 'SUPERSEDED' || priorVer.version_number !== run.latest_version_number) {
+      throw createMockError(409, 'VERSION_SUPERSEDED', 'Only the latest plan version can be edited.');
+    }
+    requireRequestBody(options.body);
     const p = options.body as EditPlanVersionPayload;
     if (!p.edit_note?.trim()) {
       throw createMockError(422, 'VALIDATION_ERROR', 'An edit reason/note is required to create a new plan version.');
@@ -2041,9 +2583,11 @@ export async function handleMockRequest<T>(
     // MANDATORY orders cannot be excluded during a plan version edit.
     if (p.excluded_order_ids?.length) {
       const priorStops = priorVer.routes.flatMap((rt) => rt.stops);
+      const snapshot = db.planningSnapshots[priorVer.id];
       const mandatoryIds = p.excluded_order_ids.filter((oid) => {
-        const ord = db.orders.find((o) => o.id === oid);
-        const mode = ord?.assignment_mode ?? priorStops.find((s) => s.order_id === oid)?.assignment_mode;
+        const mode = priorStops.find((stop) => stop.order_id === oid)?.assignment_mode ??
+          priorVer.unassigned_orders.find((order) => order.order_id === oid)?.assignment_mode ??
+          snapshot?.orders.find((order) => order.id === oid)?.assignment_mode;
         return mode === 'MANDATORY';
       });
       if (mandatoryIds.length > 0) {
@@ -2113,7 +2657,7 @@ export async function handleMockRequest<T>(
           const keptStops = [];
           for (const s of rt.stops) {
             if (exSet.has(s.order_id)) {
-              const ord = db.orders.find((o) => o.id === s.order_id);
+              const ord = db.planningSnapshots[priorVer.id]?.orders.find((o) => o.id === s.order_id);
               removedOrders.push({
                 order_id: s.order_id,
                 order_reference: s.order_reference,
@@ -2176,6 +2720,7 @@ export async function handleMockRequest<T>(
         : '';
     newVer.deterministic_summary = `Edited version v${newVerNum} (derived from v${verNum}): ${p.edit_note.trim()}.${excludedSuffix}${routeNoteSuffix} Verification reset to PENDING — requires re-verification and fresh human approval before export.`;
     db.versions[newVerId] = newVer;
+    db.planningSnapshots[newVerId] = clone(db.planningSnapshots[priorVer.id] ?? capturePlanningInputs());
     run.latest_version_number = newVerNum;
     run.latest_verification_state = 'PENDING';
     run.latest_approval_state = 'PENDING_REVIEW';
@@ -2208,6 +2753,31 @@ export async function handleMockRequest<T>(
     return clone(newVer) as T;
   }
 
+  const verifyMatch = cleanPath.match(/^\/planning-runs\/([^/]+)\/versions\/(\d+)\/verify$/);
+  if (m === 'POST' && verifyMatch) {
+    const run = db.runs.find((r) => r.id === verifyMatch[1]);
+    const ref = run?.versions.find((v) => v.version_number === Number(verifyMatch[2]));
+    const version = ref ? db.versions[ref.id] : undefined;
+    if (!run || !ref || !version) throw createMockError(404, 'NOT_FOUND', 'Plan version not found.');
+    if (run.job.status !== 'COMPLETED') throw createMockError(409, 'JOB_NOT_COMPLETED', 'Planning job is not complete.');
+    if (version.approval.state === 'SUPERSEDED' || version.verification.state !== 'PENDING') {
+      throw createMockError(409, 'VERSION_NOT_PENDING', 'Only a pending current version can be verified.');
+    }
+    const inputs = db.planningSnapshots[version.id] ?? capturePlanningInputs();
+    verifyEditedVersion(version, run, inputs);
+    ref.verification_state = version.verification.state;
+    if (run.latest_version_number === version.version_number) {
+      run.latest_verification_state = version.verification.state;
+      run.summary_kpis = version.kpis;
+    }
+    db.runEvents[run.id] = [...(db.runEvents[run.id] ?? []), {
+      id: shortId('evt'), run_id: run.id, plan_version_id: version.id, stage: 'VERIFYING',
+      event_type: 'VERIFICATION_' + version.verification.state,
+      message: version.deterministic_summary, actor: 'SolutionVerifier', created_at: nowIso(),
+    }];
+    return clone(version) as T;
+  }
+
   const unassMatch = cleanPath.match(/^\/planning-runs\/([^/]+)\/versions\/(\d+)\/unassigned-resolutions$/);
   if (m === 'POST' && unassMatch) {
     const run = db.runs.find((r) => r.id === unassMatch[1]);
@@ -2215,7 +2785,22 @@ export async function handleMockRequest<T>(
     const vRef = run?.versions.find((v) => v.version_number === verNum);
     const ver = vRef ? db.versions[vRef.id] : undefined;
     if (!run || !ver) throw createMockError(404, 'NOT_FOUND', 'Plan version not found.');
+    if (run.job.status !== 'COMPLETED') {
+      throw createMockError(409, 'JOB_NOT_COMPLETED', 'Planning job is not complete.');
+    }
+    if (ver.approval.state === 'SUPERSEDED') {
+      throw createMockError(409, 'VERSION_SUPERSEDED', 'Cannot resolve a superseded version.');
+    }
+    if (ver.approval.state === 'APPROVED') {
+      throw createMockError(409, 'VERSION_ALREADY_APPROVED', 'Cannot resolve an approved version.');
+    }
+    requireRequestBody(options.body);
     const p = options.body as UnassignedResolutionPayload;
+    if (!Array.isArray(p.items) || p.items.some((item) =>
+      !item || !['replan', 'defer', 'exclude'].includes(item.action) ||
+      typeof item.note !== 'string' || !item.note.trim())) {
+      throw createMockError(422, 'VALIDATION_ERROR', 'Every resolution requires a valid action and a nonempty note.');
+    }
     const now = nowIso();
     for (const item of p.items) {
       const target = ver.unassigned_orders.find((u) => u.order_id === item.order_id);
@@ -2223,13 +2808,13 @@ export async function handleMockRequest<T>(
         target.resolution = {
           action: item.action,
           actor: actor.full_name,
-          note: item.note.trim() || `Marked ${item.action}`,
+          note: item.note.trim(),
           resolved_at: now,
         };
       }
     }
     const remaining = ver.unassigned_orders.filter((u) => !u.resolution).length;
-    run.unresolved_unassigned_count = remaining;
+    if (ver.version_number === run.latest_version_number) run.unresolved_unassigned_count = remaining;
     db.runEvents[run.id] = [
       ...(db.runEvents[run.id] ?? []),
       {
@@ -2253,10 +2838,14 @@ export async function handleMockRequest<T>(
     const vRef = run?.versions.find((v) => v.version_number === verNum);
     const ver = vRef ? db.versions[vRef.id] : undefined;
     if (!run || !vRef || !ver) throw createMockError(404, 'NOT_FOUND', 'Plan version not found.');
-    const p = options.body as ApprovalDecisionPayload;
+    if (run.job.status !== 'COMPLETED') {
+      throw createMockError(409, 'JOB_NOT_COMPLETED', 'Wait for the planning job to complete before deciding approval.');
+    }
     if (ver.approval.state === 'SUPERSEDED') {
       throw createMockError(409, 'VERSION_SUPERSEDED', 'Cannot approve or reject a superseded plan version.');
     }
+    requireRequestBody(options.body);
+    const p = options.body as ApprovalDecisionPayload;
     if (p.decision === 'APPROVED') {
       if (ver.verification.state !== 'PASSED') {
         throw createMockError(
@@ -2345,7 +2934,8 @@ export async function handleMockRequest<T>(
         ];
         db.runEvents[run.id] = [
           ...(db.runEvents[run.id] ?? []),
-          { id: shortId('evt'), run_id: run.id, plan_version_id: run.versions[0]?.id ?? null, stage: 'COMPLETED', event_type: 'VERIFICATION_PASSED', message: `Run completed (${run.latest_solver_outcome}, verification=${run.latest_verification_state}).`, actor: 'SolutionVerifier', created_at: now },
+          { id: shortId('evt'), run_id: run.id, plan_version_id: run.versions[0]?.id ?? null, stage: 'COMPLETED', event_type: 'VERIFICATION_' + run.latest_verification_state,
+            message: 'Run completed (' + run.latest_solver_outcome + ', verification=' + run.latest_verification_state + ').', actor: 'SolutionVerifier', created_at: now },
         ];
         db.pollSteps.delete(run.id);
       }

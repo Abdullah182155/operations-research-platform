@@ -199,6 +199,7 @@
     "weighted_proxy": "Weighted proxy"
   },
   "orders": {
+    "selectExplicitOffset": "Select explicit offset…",
     "title": "Orders",
     "subtitle": "Company-scoped delivery orders with fixed source depot, explicit hard/soft time windows, and revision provenance.",
     "createOrder": "Create order",
@@ -238,6 +239,7 @@
     },
     "dstWarning": "This local timestamp falls inside a DST ambiguity/gap for {{tz}} (NEEDS_REVIEW). Confirm the explicit UTC offset before saving.",
     "validation": {
+      "invalidNumber": "Enter a finite non-negative number.",
       "windowTypeRequired": "Explicit window type (HARD or SOFT) is required — ORP never defaults silently.",
       "windowOrder": "Earliest time must be less than or equal to latest time.",
       "softCapOrUncapped": "For SOFT windows, provide max allowed lateness (≥ 0 s) or explicitly enable uncapped lateness.",
@@ -272,6 +274,7 @@
     "origLabel": "orig:"
   },
   "customers": {
+    "customerLocked": "The customer cannot be changed after a location is created.",
     "title": "Customers & Locations",
     "subtitle": "Customer identity and delivery locations are distinct records. Coordinates are validated WGS84 lat/lon without silent geocoding.",
     "customersTab": "Customers",
@@ -302,6 +305,7 @@
     }
   },
   "imports": {
+    "partialCommitBanner": "Import remains under review. Resolve or exclude remaining rows before completion.",
     "title": "CSV / XLSX Import Wizard",
     "subtitle": "Traceable ingestion with manual column mapping, saved templates, row-level provenance, and human review. No silent auto-fixes or auto-merges.",
     "newImport": "New import",
@@ -337,6 +341,9 @@
     "acceptRow": "Save & mark ready",
     "excludeRow": "Exclude row",
     "confirmDistinct": "Confirm distinct (not duplicate)",
+    "duplicateBatchMatch": "Matches import {{batch}}, row {{row}} via {{basis}}. No auto-merge.",
+    "dstReviewHint": "Correct nonexistent local times. For ambiguous times, choose a valid UTC offset.",
+    "utcOffsetHint": "Use a valid offset for ambiguous local times, for example +02:00 or +03:00.",
     "duplicateCardTitle": "Possible duplicate",
     "commitSummaryTitle": "Commit import summary",
     "commitBtn": "Commit ready rows",
@@ -428,6 +435,8 @@
     }
   },
   "planning": {
+    "runVerification": "Run verification",
+    "verificationResult": "Verification result: {{state}}",
     "title": "Planning Workbench",
     "subtitle": "Immutable run snapshots, separated 4-dimension status tracking, independent verification gate, what-if scenarios, human approval, and exact-version exports.",
     "createRun": "Create planning run",
@@ -531,6 +540,14 @@
       "submit": "Submit planning run"
     },
     "whatIfModal": {
+      "inheritAvailability": "Inherit availability",
+      "vehicleAvailable": "Available",
+      "vehicleUnavailable": "Unavailable",
+      "mandatory": "Mandatory",
+      "addOrders": "Add eligible orders",
+      "inheritPolicy": "Inherit parent policy",
+      "dailyOverrides": "Override vehicle for this date",
+      "serviceOverrides": "Service duration overrides (seconds, blank to inherit)",
       "title": "Create What-if Scenario",
       "subtitle": "Clones exact parent PlanVersion {{version}} into a new child run. The parent snapshot stays immutable.",
       "label": "Scenario label",

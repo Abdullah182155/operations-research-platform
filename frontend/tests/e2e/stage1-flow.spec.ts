@@ -85,6 +85,8 @@ test('Stage 1 end-to-end dispatch flow (English LTR & Arabic RTL)', async ({ pag
   await page.getByRole('tab', { name: isArabic ? /الطلبات غير المُعيّنة/ : /Unassigned Orders/ }).click();
   await expect(page.getByTestId('local-diagnostic-warning')).toBeVisible();
   await maybeShot(page, `${langTag}-07-planning-unassigned.png`);
+  const notes = page.locator('[data-testid^="unassigned-note-"]');
+  for (const note of await notes.all()) await note.fill('Reviewed and deferred by dispatcher');
   await page.getByTestId('save-unassigned-resolutions').click();
   await expect(page.getByTestId('unassigned-resolved-badge')).toBeVisible();
 

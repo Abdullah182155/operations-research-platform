@@ -9,7 +9,8 @@ import { useToast } from '../../components/Toast';
 import { BidiText, NumericCell } from '../../components/BidiText';
 import { OrderStatusBadge, RowStateBadge, WindowTypeBadge } from '../../components/StatusBadge';
 import { ErrorBanner, LoadingState, Modal } from '../../components/Overlays';
-import { detectDstReviewLocal, formatVolumeM3, formatWeightKg } from '../../utils/format';
+import { detectDstReviewLocal, formatVolumeM3, formatWeightKg, getAmbiguousOffsets,
+  isValidAmbiguousOffset, isValidLocalDateTime } from '../../utils/format';
 import type { AssignmentMode, ImportRowState, Order, OrderStatus, WindowType } from '../../api/types';
 
 export function OrdersPage() {
@@ -70,7 +71,13 @@ export function OrdersPage() {
   const dstStatus = useMemo(() => {
     const a = detectDstReviewLocal(form.window_earliest_local, tz);
     const b = detectDstReviewLocal(form.window_latest_local, tz);
-    return a !== 'CLEAR' ? a : b;
+    return a === 'NON_EXISTENT' || b === 'NON_EXISTENT' ? 'NON_EXISTENT' :
+      a !== 'CLEAR' ? a : b;
+  }, [form.window_earliest_local, form.window_latest_local, tz]);
+  const offsetOptions = useMemo(() => {
+    const candidates = [form.window_earliest_local, form.window_latest_local]
+      .map((value) => getAmbiguousOffsets(value, tz)).filter((values) => values.length > 0);
+    return candidates.length ? candidates[0]!.filter((offset) => candidates.every((values) => values.includes(offset))) : [];
   }, [form.window_earliest_local, form.window_latest_local, tz]);
 
   const filteredOrders = useMemo(() => {
@@ -246,24 +253,32 @@ export function OrdersPage() {
     e.preventDefault();
     const errs: string[] = [];
     if (!form.window_type) errs.push(t('orders.validation.windowTypeRequired'));
-    if (activeDims.includes('weight') && (form.weight_kg === '' || Number(form.weight_kg) < 0)) {
-      errs.push(t('orders.validation.activeDimRequired', { dim: 'weight (kg)' }));
+    const nonNegative = (value: string) => value.trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0;
+    for (const [dimension, value, label] of [
+      ['weight', form.weight_kg, 'weight (kg)'], ['volume', form.volume_m3, 'volume (m³)'],
+    ] as const) {
+      if ((activeDims.includes(dimension) || value !== '') && !nonNegative(value)) {
+        errs.push(t('orders.validation.activeDimRequired', { dim: label }));
+      }
     }
-    if (activeDims.includes('volume') && (form.volume_m3 === '' || Number(form.volume_m3) < 0)) {
-      errs.push(t('orders.validation.activeDimRequired', { dim: 'volume (m³)' }));
+    if (form.service_duration_override_seconds !== '' && !nonNegative(form.service_duration_override_seconds)) {
+      errs.push(t('orders.validation.invalidNumber'));
     }
-    if (form.window_earliest_local > form.window_latest_local) {
+    if (!isValidLocalDateTime(form.window_earliest_local) || !isValidLocalDateTime(form.window_latest_local) ||
+        form.window_earliest_local > form.window_latest_local) {
       errs.push(t('orders.validation.windowOrder'));
     }
     if (form.window_type === 'SOFT') {
-      if (!form.uncapped_lateness && (form.max_allowed_lateness_seconds === '' || Number(form.max_allowed_lateness_seconds) < 0)) {
+      if (!form.uncapped_lateness && !nonNegative(form.max_allowed_lateness_seconds)) {
         errs.push(t('orders.validation.softCapOrUncapped'));
       }
-      if (form.lateness_penalty_rate === '' || Number(form.lateness_penalty_rate) < 0) {
+      if (!nonNegative(form.lateness_penalty_rate)) {
         errs.push(t('orders.validation.softPenaltyRequired'));
       }
     }
-    if (dstStatus !== 'CLEAR' && !form.utc_offset) {
+    if (dstStatus === 'NON_EXISTENT' || (dstStatus === 'AMBIGUOUS' &&
+        ![form.window_earliest_local, form.window_latest_local].every((value) =>
+          detectDstReviewLocal(value, tz) !== 'AMBIGUOUS' || isValidAmbiguousOffset(value, tz, form.utc_offset)))) {
       errs.push(t('orders.validation.dstOffsetRequired'));
     }
     if (editingOrder && !form.reason.trim()) {
@@ -717,7 +732,7 @@ export function OrdersPage() {
             </div>
             <div className="field">
               <label className="field-label">
-                {t('orders.fields.weight')} {activeDims.includes('weight') ? '*' : '(optional)'}
+                {t('orders.fields.weight')} {activeDims.includes('weight') ? '*' : t('app.optional')}
               </label>
               <input
                 type="number"
@@ -730,7 +745,7 @@ export function OrdersPage() {
             </div>
             <div className="field">
               <label className="field-label">
-                {t('orders.fields.volume')} {activeDims.includes('volume') ? '*' : '(optional)'}
+                {t('orders.fields.volume')} {activeDims.includes('volume') ? '*' : t('app.optional')}
               </label>
               <input
                 type="number"
@@ -761,7 +776,7 @@ export function OrdersPage() {
                 onChange={(e) => setForm({ ...form, window_latest_local: e.target.value })}
               />
             </div>
-            {dstStatus !== 'CLEAR' && (
+            {dstStatus === 'AMBIGUOUS' && (
               <div className="field form-span-full">
                 <label className="field-label">{t('orders.fields.utcOffset')} *</label>
                 <select
@@ -769,9 +784,8 @@ export function OrdersPage() {
                   value={form.utc_offset}
                   onChange={(e) => setForm({ ...form, utc_offset: e.target.value })}
                 >
-                  <option value="">Select explicit offset…</option>
-                  <option value="+02:00">+02:00 (Standard / EET)</option>
-                  <option value="+03:00">+03:00 (Daylight / EEST)</option>
+                  <option value="">{t('orders.selectExplicitOffset')}</option>
+                  {offsetOptions.map((offset) => <option key={offset} value={offset}>{offset}</option>)}
                 </select>
               </div>
             )}

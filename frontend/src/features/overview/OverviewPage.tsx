@@ -26,7 +26,7 @@ export function OverviewPage() {
   const imports = importsQ.data ?? [];
 
   const importsNeedingReview = imports.filter(
-    (b) => b.status !== 'COMMITTED' && (b.counts.needs_review > 0 || b.counts.blocked > 0)
+    (b) => b.counts.needs_review > 0 || b.counts.blocked > 0
   );
   const awaitingApproval = runs.filter(
     (r) => r.latest_verification_state === 'PASSED' && r.latest_approval_state === 'PENDING_REVIEW'

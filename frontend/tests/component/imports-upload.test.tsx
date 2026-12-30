@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { I18nProvider } from '../../src/i18n';
 import { ToastProvider } from '../../src/components/Toast';
 import { ImportsPage } from '../../src/features/orders/ImportsPage';
 import { apiRequest, setStoredToken } from '../../src/api/client';
 import { resetMockDb } from '../../src/api/mock/server';
-import type { LoginResponse } from '../../src/api/types';
+import type { ImportBatch, LoginResponse } from '../../src/api/types';
 
 function renderImportsPage() {
   const qc = new QueryClient({
@@ -174,4 +174,54 @@ describe('ImportsPage upload state hygiene', () => {
       expect(screen.getByRole('button', { name: /Ready \(2\)/i })).toBeInTheDocument();
     });
   });
+
+  async function mapReviewRows(rows: Array<Record<string, string>>) {
+    const base = {
+      external_reference: 'UI-IMPORT-A', customer_reference: 'CUST-101',
+      location_label: 'Heliopolis Branch', depot_reference: 'DEP-CAI-N',
+      requested_date: '2026-12-29', weight_kg: '120', volume_m3: '1',
+      window_earliest_local: '2026-12-29T09:00', window_latest_local: '2026-12-29T12:00',
+      window_type: 'HARD',
+    };
+    const headers = Object.keys(base);
+    const batch = await apiRequest<ImportBatch>('POST', '/api/v1/imports', {
+      body: { entity_type: 'orders', file_name: 'ui-review.csv', sheet_names: ['CSV'],
+        selected_sheet: 'CSV', headers, raw_rows: rows.map((row) => ({ ...base, ...row })) },
+    });
+    return apiRequest<ImportBatch>('PATCH', '/api/v1/imports/' + batch.id + '/mapping', {
+      body: { column_map: Object.fromEntries(headers.map((key) => [key, key])) },
+    });
+  }
+
+  it('exposes offset entry and keeps DST feedback visible until corrected', async () => {
+    await mapReviewRows([{ window_earliest_local: '2026-10-29T22:00',
+      window_latest_local: '2026-10-29T23:30' }]);
+    renderImportsPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: /View \/ Edit/i }))[0]!);
+    const offset = await screen.findByTestId('import-review-field-utc_offset');
+    expect(offset).toHaveAttribute('placeholder', '+02:00 / +03:00');
+    expect(screen.getByText(/Correct nonexistent local times/i)).toBeInTheDocument();
+    fireEvent.change(offset, { target: { value: '+05:00' } });
+    fireEvent.change(screen.getByPlaceholderText(/State reason for correction/i), {
+      target: { value: 'Reviewed timezone' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Save & mark ready/i }));
+    await screen.findByText(/Row review recorded with provenance/i);
+    expect(screen.getByText(/Correct nonexistent local times/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('import-review-field-utc_offset'), { target: { value: '+03:00' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save & mark ready/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('shows batch row provenance and explicit duplicate actions', async () => {
+    const batch = await mapReviewRows([{}, {}]);
+    renderImportsPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: /View \/ Edit/i }))[0]!);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(new RegExp('Matches import ' + batch.id + ', row 3'))).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Confirm distinct/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Exclude row/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Save & mark ready/i })).toBeInTheDocument();
+  });
+
 });

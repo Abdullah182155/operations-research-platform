@@ -23,6 +23,7 @@ const TARGET_FIELDS: Record<ImportEntityType, string[]> = {
     'volume_m3',
     'window_earliest_local',
     'window_latest_local',
+    'utc_offset',
     'window_type',
     'max_allowed_lateness_seconds',
     'uncapped_lateness',
@@ -32,6 +33,17 @@ const TARGET_FIELDS: Record<ImportEntityType, string[]> = {
   vehicles: ['reference', 'name', 'depot_reference', 'max_weight_kg', 'max_volume_m3', 'shift_start', 'shift_end'],
   depots: ['reference', 'name', 'latitude', 'longitude', 'open_time', 'close_time'],
 };
+
+function rowDraftValues(row: ImportRow, entityType: ImportEntityType): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const [key, value] of Object.entries(row.accepted_values)) {
+    values[key] = value == null ? '' : String(value);
+  }
+  if (entityType === 'orders') {
+    for (const field of TARGET_FIELDS.orders) values[field] ??= '';
+  }
+  return values;
+}
 
 export function ImportsPage() {
   const { t } = useI18n();
@@ -112,17 +124,23 @@ export function ImportsPage() {
         reason: reviewReason,
         action,
       }),
-    onSuccess: async () => {
+    onSuccess: async (batch, variables) => {
       await qc.invalidateQueries({ queryKey: ['imports'] });
-      setReviewRow(null);
-      setReviewReason('');
+      const updated = batch.rows.find((row) => row.row_number === variables.rowNumber);
+      if (updated && !updated.excluded && updated.state === 'NEEDS_REVIEW') {
+        setDraftValues(rowDraftValues(updated, batch.entity_type));
+        setReviewRow(updated);
+      } else {
+        setReviewRow(null);
+        setReviewReason('');
+      }
       pushToast(t('imports.toasts.rowReviewed'), 'success');
     },
   });
 
   const commitMut = useMutation({
     mutationFn: (batchId: string) => importsApi.commit(batchId),
-    onSuccess: async () => {
+    onSuccess: async (batch) => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['imports'] }),
         qc.invalidateQueries({ queryKey: ['orders'] }),
@@ -131,7 +149,8 @@ export function ImportsPage() {
         qc.invalidateQueries({ queryKey: ['vehicles'] }),
         qc.invalidateQueries({ queryKey: ['depots'] }),
       ]);
-      pushToast(t('imports.committedBanner'), 'success');
+      pushToast(t(batch.status === 'COMMITTED' ? 'imports.committedBanner' : 'imports.partialCommitBanner'),
+        batch.status === 'COMMITTED' ? 'success' : 'info');
     },
   });
 
@@ -248,18 +267,7 @@ export function ImportsPage() {
   }, [activeBatch, rowFilter]);
 
   const openRowReview = (row: ImportRow) => {
-    const vals: Record<string, string> = {};
-    for (const [k, v] of Object.entries(row.accepted_values)) {
-      vals[k] = v === null || v === undefined ? '' : String(v);
-    }
-    if (activeBatch?.entity_type === 'orders') {
-      for (const field of TARGET_FIELDS.orders) {
-        if (!(field in vals)) {
-          vals[field] = '';
-        }
-      }
-    }
-    setDraftValues(vals);
+    setDraftValues(rowDraftValues(row, activeBatch?.entity_type ?? 'orders'));
     setReviewReason('');
     setReviewRow(row);
   };
@@ -475,6 +483,7 @@ export function ImportsPage() {
                 <div className="banner-content">{t('imports.aiDraftLabel')}</div>
               </div>
             )}
+            <ErrorBanner error={saveMappingMut.error} />
             <table className="data-table">
               <thead>
                 <tr>
@@ -642,6 +651,7 @@ export function ImportsPage() {
             <h2 className="panel-title">{t('imports.commitSummaryTitle')}</h2>
           </div>
           <div className="panel-body stack">
+            <ErrorBanner error={commitMut.error} />
             {activeBatch.status === 'COMMITTED' && (
               <div className="banner banner-ok">
                 <CheckCircle2 size={16} />
@@ -695,7 +705,9 @@ export function ImportsPage() {
             <button type="button" className="btn" onClick={() => setReviewRow(null)}>
               {t('app.cancel')}
             </button>
-            {reviewRow?.duplicate_candidate?.resolution === 'UNRESOLVED' && (
+            {reviewRow && (reviewRow.import_duplicate_candidates ??
+              (reviewRow.duplicate_candidate ? [reviewRow.duplicate_candidate] : []))
+              .some((candidate) => candidate.resolution === 'UNRESOLVED') && (
               <button
                 type="button"
                 className="btn"
@@ -755,19 +767,26 @@ export function ImportsPage() {
               <BidiText mono>{reviewRow.file_name} / {reviewRow.sheet} / row {reviewRow.row_number}</BidiText>
             </div>
 
-            {reviewRow.duplicate_candidate && (
-              <div className="banner banner-warn">
+            {(reviewRow.import_duplicate_candidates ??
+              (reviewRow.duplicate_candidate ? [reviewRow.duplicate_candidate] : [])).map((candidate, index) => (
+              <div className="banner banner-warn" key={index}>
                 <AlertTriangle size={16} style={{ flexShrink: 0 }} />
                 <div className="banner-content">
                   <div className="banner-title">{t('imports.duplicateCardTitle')}</div>
-                  {t('imports.duplicateMatchBody', {
-                    orderId: reviewRow.duplicate_candidate.existing_order_id,
-                    date: reviewRow.duplicate_candidate.existing_requested_date,
-                    status: reviewRow.duplicate_candidate.existing_status,
-                    basis: reviewRow.duplicate_candidate.match_basis,
-                  })}
+                  {'batch_row_number' in candidate
+                    ? t('imports.duplicateBatchMatch', { batch: candidate.batch_id, row: candidate.batch_row_number,
+                        basis: candidate.match_basis })
+                    : t('imports.duplicateMatchBody', {
+                        orderId: candidate.existing_order_id,
+                        date: candidate.existing_requested_date,
+                        status: candidate.existing_status,
+                        basis: candidate.match_basis,
+                      })}
                 </div>
               </div>
+            ))}
+            {reviewRow.findings.some((finding) => finding.code === 'DST_REVIEW_REQUIRED') && (
+              <div className="banner banner-warn">{t('imports.dstReviewHint')}</div>
             )}
 
             <div className="form-grid">
@@ -783,7 +802,9 @@ export function ImportsPage() {
                       className="input mono"
                       data-testid={`import-review-field-${field}`}
                       placeholder={
-                        field === 'uncapped_lateness'
+                        field === 'utc_offset'
+                          ? '+02:00 / +03:00'
+                          : field === 'uncapped_lateness'
                           ? 'true / false'
                           : field === 'window_type'
                             ? 'HARD / SOFT'
@@ -792,6 +813,7 @@ export function ImportsPage() {
                       value={val}
                       onChange={(e) => setDraftValues({ ...draftValues, [field]: e.target.value })}
                     />
+                    {field === 'utc_offset' && <span className="field-hint">{t('imports.utcOffsetHint')}</span>}
                     {orig !== undefined && (
                       <span className="field-hint">
                         {t('imports.originalValue')}: <BidiText mono>"{orig}"</BidiText>

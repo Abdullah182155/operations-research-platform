@@ -314,6 +314,7 @@ export function CustomersLocationsPage() {
       >
         <div className="stack-sm">
           <p className="fs-xs text-muted" style={{ margin: 0 }}>{t('customers.pinHint')}</p>
+          <ErrorBanner error={saveLocMut.error} />
           {coordError && <div className="banner banner-danger">{coordError}</div>}
           <div className="form-grid">
             <div className="field">
@@ -321,12 +322,14 @@ export function CustomersLocationsPage() {
               <select
                 className="select"
                 value={locForm.customer_id}
+                disabled={Boolean(editingLoc)}
                 onChange={(e) => setLocForm({ ...locForm, customer_id: e.target.value })}
               >
                 {(customersQ.data ?? []).map((c) => (
                   <option key={c.id} value={c.id}>{c.display_name}</option>
                 ))}
               </select>
+              {editingLoc && <span className="fs-xs text-muted">{t('customers.customerLocked')}</span>}
             </div>
             <div className="field">
               <label className="field-label">{t('customers.label')}</label>

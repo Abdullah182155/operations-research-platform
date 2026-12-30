@@ -167,6 +167,8 @@ export const planningApi = {
       `/api/v1/planning-runs/${runId}/versions/${versionNumber}/edits`,
       { body: payload }
     ),
+  verifyVersion: (runId: string, versionNumber: number) =>
+    apiRequest<PlanVersion>('POST', '/api/v1/planning-runs/' + runId + '/versions/' + versionNumber + '/verify'),
   exportVersion: (planVersionId: string, format: ExportFormat) =>
     apiRequest<Blob>('GET', `/api/v1/plan-versions/${planVersionId}/exports/${format}`, {
       responseType: 'blob',
