@@ -1,0 +1,6 @@
+# Frontend-local test and coverage artifacts (root .gitignore already covers node_modules, dist, .env.*)
+playwright-report/
+test-results/
+blob-report/
+coverage/
+*.tsbuildinfo
